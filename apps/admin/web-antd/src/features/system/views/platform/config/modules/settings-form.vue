@@ -45,6 +45,7 @@ import {
   mergeSiteTimezoneSelectOptions,
   SITE_FIXED_PAGE_KEY,
   SITE_TIMEZONE_KEY,
+  SITE_VERSION_KEY,
   STORAGE_DRIVER_KEY,
   type HomePathCascaderOption,
 } from '../data';
@@ -409,7 +410,8 @@ defineExpose({
               />
               <Input
                 v-else
-                :disabled="!props.canManage"
+                :disabled="!props.canManage && row.key !== SITE_VERSION_KEY"
+                :readonly="row.key === SITE_VERSION_KEY"
                 :class="fieldControlClass"
                 :value="draftValues[row.key]"
                 @update:value="(val) => (draftValues[row.key] = val)"

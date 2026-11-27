@@ -62,6 +62,9 @@ export function configFieldRemark(
   return fallback || undefined;
 }
 
+/** 系统版本号字段 key；值由后端 config('system.version') 提供，表单只读 */
+export const SITE_VERSION_KEY = 'site.version';
+
 /** 存储配置：默认驱动字段 key */
 export const STORAGE_DRIVER_KEY = 'app.storage.driver';
 

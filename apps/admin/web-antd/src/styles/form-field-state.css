@@ -1,0 +1,80 @@
+/**
+ * 全局表单控件：只读 / 禁用态样式。
+ * 虚线边框 + 浅底，文字对比可读；只读可聚焦选中复制。
+ */
+
+:root {
+  --admin-form-locked-bg: hsl(var(--muted) / 0.55);
+  --admin-form-locked-border: hsl(var(--border));
+  --admin-form-readonly-text: hsl(var(--foreground) / 0.78);
+  --admin-form-disabled-text: hsl(var(--foreground) / 0.65);
+}
+
+/* ---------- 只读 ---------- */
+
+.ant-input[readonly]:not(:disabled),
+textarea.ant-input[readonly]:not(:disabled),
+.ant-input-number-readonly .ant-input-number-input[readonly],
+.ant-input-affix-wrapper-readonly:not(.ant-input-affix-wrapper-disabled),
+.ant-picker-readonly:not(.ant-picker-disabled) {
+  border-color: var(--admin-form-locked-border);
+  border-style: dashed;
+  background-color: var(--admin-form-locked-bg);
+  color: var(--admin-form-readonly-text);
+  cursor: default;
+  opacity: 1;
+  box-shadow: inset 0 1px 2px hsl(var(--foreground) / 0.04);
+}
+
+.ant-input-affix-wrapper-readonly:not(.ant-input-affix-wrapper-disabled) .ant-input,
+.ant-picker-readonly:not(.ant-picker-disabled) input {
+  background: transparent;
+  color: var(--admin-form-readonly-text);
+  cursor: default;
+}
+
+.ant-input[readonly]:not(:disabled):focus,
+.ant-input[readonly]:not(:disabled):hover,
+textarea.ant-input[readonly]:not(:disabled):focus,
+textarea.ant-input[readonly]:not(:disabled):hover,
+.ant-input-affix-wrapper-readonly:not(.ant-input-affix-wrapper-disabled):focus,
+.ant-input-affix-wrapper-readonly:not(.ant-input-affix-wrapper-disabled):hover,
+.ant-picker-readonly:not(.ant-picker-disabled):hover,
+.ant-picker-readonly:not(.ant-picker-disabled).ant-picker-focused {
+  border-color: var(--admin-form-locked-border);
+  background-color: var(--admin-form-locked-bg);
+  box-shadow: inset 0 1px 2px hsl(var(--foreground) / 0.06);
+}
+
+/* ---------- 禁用 ---------- */
+
+.ant-input:disabled,
+textarea.ant-input:disabled,
+.ant-input.ant-input-disabled,
+.ant-input-affix-wrapper-disabled,
+.ant-input-number-disabled,
+.ant-input-number-disabled .ant-input-number-input,
+.ant-select-disabled .ant-select-selector,
+.ant-picker-disabled,
+.ant-mentions-disabled {
+  border-color: var(--admin-form-locked-border) !important;
+  border-style: dashed !important;
+  background-color: var(--admin-form-locked-bg) !important;
+  color: var(--admin-form-disabled-text) !important;
+  cursor: not-allowed;
+  opacity: 1 !important;
+  box-shadow: none !important;
+}
+
+.ant-input-affix-wrapper-disabled .ant-input,
+.ant-picker-disabled input {
+  background: transparent !important;
+  color: var(--admin-form-disabled-text) !important;
+  cursor: not-allowed;
+}
+
+.ant-select-disabled .ant-select-selection-item,
+.ant-select-disabled .ant-select-selection-placeholder,
+.ant-select-disabled .ant-select-arrow {
+  color: var(--admin-form-disabled-text) !important;
+}
