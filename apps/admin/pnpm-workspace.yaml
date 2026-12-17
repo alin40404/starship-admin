@@ -10,7 +10,6 @@ packages:
   - packages/business/*
   - web-antd
   - scripts/*
-  - docs
 
 overrides:
   '@ast-grep/napi': 'catalog:'
