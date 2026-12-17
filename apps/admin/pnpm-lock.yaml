@@ -619,25 +619,6 @@ importers:
         specifier: 'catalog:'
         version: 3.3.8(typescript@6.0.3)
 
-  backend-mock:
-    dependencies:
-      '@faker-js/faker':
-        specifier: 'catalog:'
-        version: 10.4.0
-      jsonwebtoken:
-        specifier: 'catalog:'
-        version: 9.0.3
-      nitropack:
-        specifier: 'catalog:'
-        version: 2.13.3(rolldown@1.0.0-rc.15)(supports-color@10.2.2)
-    devDependencies:
-      '@types/jsonwebtoken':
-        specifier: 'catalog:'
-        version: 9.0.10
-      h3:
-        specifier: 'catalog:'
-        version: 1.15.11
-
   docs:
     dependencies:
       '@vben-core/shadcn-ui':

@@ -9,7 +9,6 @@ packages:
   - packages/effects/*
   - packages/business/*
   - web-antd
-  - backend-mock
   - scripts/*
   - docs
   - playground
