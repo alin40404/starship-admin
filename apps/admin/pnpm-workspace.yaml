@@ -11,7 +11,6 @@ packages:
   - web-antd
   - scripts/*
   - docs
-  - playground
 
 overrides:
   '@ast-grep/napi': 'catalog:'
