@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { NotificationCategoryTab, NotificationItem } from './types';
 
-import { CircleX, MailCheck, X } from '@vben/icons';
+import { CircleX, IconifyIcon, MailCheck, X } from '@vben/icons';
 import { $t } from '@vben/locales';
 
 import {
@@ -9,8 +9,6 @@ import {
   VbenIconButton,
   VbenTooltip,
 } from '@vben-core/shadcn-ui';
-
-import { Icon as IconifyIcon } from '@iconify/vue';
 
 const props = withDefaults(
   defineProps<{
