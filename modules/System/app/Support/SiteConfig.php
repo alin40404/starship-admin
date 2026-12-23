@@ -15,11 +15,21 @@ final class SiteConfig
 
     public const KEY_BEIAN = 'site.beian';
 
+    public const KEY_VERSION = 'site.version';
+
     public const KEY_FIXED_PAGE = 'site.fixed_page';
 
     public const KEY_TIMEZONE = 'site.timezone';
 
     public const DEFAULT_DISPLAY_TIMEZONE = 'Asia/Shanghai';
+
+    /** 版本（配置文件 system.version） */
+    public static function baseVersion(): string
+    {
+        $version = trim((string) config('system.version', '1.2.8'));
+
+        return $version !== '' ? $version : '1.2.8';
+    }
 
     /**
      * @return array{name: string, logo: string, favicon: string, beian: string, defaultHomePath: string, timezone: string}

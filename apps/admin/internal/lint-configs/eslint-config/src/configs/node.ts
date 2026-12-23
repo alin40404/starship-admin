@@ -54,7 +54,7 @@ export async function node(): Promise<Linter.Config[]> {
       },
     },
     {
-      files: ['backend-mock/**/**', 'docs/**/**'],
+      files: ['backend-mock/**/**'],
       rules: {
         'n/no-extraneous-import': 'off',
         'n/prefer-global/buffer': 'off',

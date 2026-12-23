@@ -50,11 +50,11 @@ class ConfigSeeder extends Seeder
             [
                 'key' => 'site.version',
                 'name' => '版本号',
-                'value' => '1.0.1',
+                'value' => (string) config('system.version', '1.2.8'),
                 'group_name' => 'basic',
                 'type' => 'string',
                 'sort' => 50,
-                'remark' => '静态资源变更时可递增，用于缓存刷新',
+                'remark' => '',
             ],
             [
                 'key' => 'site.timezone',

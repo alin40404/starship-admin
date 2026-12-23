@@ -181,7 +181,7 @@
         },
         "version": {
           "label": "版本号",
-          "remark": "静态资源变更时可递增，用于缓存刷新"
+          "remark": ""
         },
         "timezone": {
           "label": "时区",

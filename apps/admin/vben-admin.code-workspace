@@ -1,16 +1,8 @@
 {
   "folders": [
     {
-      "name": "@vben/backend-mock",
-      "path": "backend-mock"
-    },
-    {
       "name": "@vben/web-antd",
       "path": "web-antd"
-    },
-    {
-      "name": "@vben/docs",
-      "path": "docs"
     },
     {
       "name": "@vben/commitlint-config",
@@ -151,10 +143,6 @@
     {
       "name": "@vben/utils",
       "path": "packages/utils"
-    },
-    {
-      "name": "@vben/playground",
-      "path": "playground"
     },
     {
       "name": "@vben/turbo-run",

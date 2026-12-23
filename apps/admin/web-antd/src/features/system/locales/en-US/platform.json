@@ -181,7 +181,7 @@
         },
         "version": {
           "label": "Version",
-          "remark": "Increment when static assets change to bust cache"
+          "remark": ""
         },
         "timezone": {
           "label": "Timezone",
