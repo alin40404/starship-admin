@@ -92,6 +92,7 @@
     "badgeDot": "Dot",
     "badgeText": "Text",
     "badge": "Badge Content",
+    "badgeNeedText": "Available after choosing a text badge",
     "badgeVariants": "Badge Style",
     "remark": "Remark",
     "otherSettings": "Other Settings",

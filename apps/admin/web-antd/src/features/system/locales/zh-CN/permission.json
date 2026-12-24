@@ -92,6 +92,7 @@
     "badgeDot": "圆点",
     "badgeText": "文字",
     "badge": "徽标内容",
+    "badgeNeedText": "选择文字徽标后可填写",
     "badgeVariants": "徽标样式",
     "remark": "备注",
     "otherSettings": "其它设置",
