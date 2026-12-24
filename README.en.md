@@ -41,46 +41,47 @@ git clone -b release https://github.com/alin40404/starship-admin.git my-admin
 git clone -b release git@gitee.com:allanchan004/starship-admin.git my-admin
 ```
 
-**② Backend**
+**② Install the backend**
 
 ```bash
 cd my-admin/backend
 composer install
 cp .env.example .env          # Windows: copy .env.example .env
 php artisan key:generate
-php artisan serve             # http://127.0.0.1:8000
+php artisan starship:install
 ```
 
-**③ Frontend + install wizard**
+`starship:install` checks the environment, writes database and site settings, runs migrations and seeders, creates `storage:link`, and writes the install lock at `storage/app/starship.installed`.
+
+Non-interactive install (reuse the current `.env`):
 
 ```bash
+php artisan starship:install --force --skip-database-config --admin-password=your-password
+```
+
+`php artisan serve` uses PHP's built-in server, so the web install wizard is unavailable. For local development, finish the CLI install above first. To use the web wizard, serve `backend/public` with Nginx / Apache / php-fpm, then open the admin UI (see [install-wizard.md](https://github.com/alin40404/starship-admin/blob/master/docs/deployment/install-wizard.md)).
+
+**③ Start backend and frontend**
+
+```bash
+php artisan serve             # http://127.0.0.1:8000
+
 cd ../apps/admin
 pnpm install
 pnpm dev:antd                 # http://localhost:5666
 ```
 
-Opening the admin UI starts the **install wizard** (requirements → database → initialize → done). Or use the CLI:
-
-```bash
-cd ../backend
-php artisan starship:install
-# Non-interactive (reuse current .env):
-# php artisan starship:install --force --skip-database-config --admin-password=your-password
-```
-
-On Windows you can also double-click `start-dev.bat` at the repo root, then finish the wizard.
-
-Advanced users may still run `php artisan migrate --seed && php artisan storage:link`, but must create the install lock at `backend/storage/app/starship.installed` (see [install-wizard.md](https://github.com/alin40404/starship-admin/blob/master/docs/deployment/install-wizard.md)).
+On Windows, after install you can also double-click `start-dev.bat` at the repo root to start both.
 
 **④ Verify**
 
 | Service | URL |
 |---------|-----|
-| Admin UI / Install | http://localhost:5666 (auto `/install` when not installed) |
+| Admin UI | http://localhost:5666 |
 | Backend API | http://127.0.0.1:8000/admin-api |
 | Health check | `GET /admin-api/ping` |
 
-Sign in with the admin account created during install. If you can open the dashboard and see menus, you are ready.
+Sign in with the admin account created during install. If you can open the dashboard and see menus, you are ready. Business APIs ask you to finish installation first when the install lock is missing.
 
 ### 1.3 Start building features
 
@@ -107,7 +108,7 @@ git clone https://github.com/alin40404/starship-admin.git starship-admin
 cd starship-admin
 git checkout master
 cd backend && composer install
-# … same .env / migrate / storage:link / serve
+# … same .env copy / key:generate / starship:install / serve
 cd ../apps/admin && pnpm install && pnpm dev:antd
 ```
 
