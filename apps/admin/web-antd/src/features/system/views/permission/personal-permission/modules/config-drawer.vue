@@ -144,9 +144,9 @@ const [Drawer, drawerApi] = useVbenDrawer({
       <div class="personal-perm-drawer space-y-4">
         <!-- 管理员与角色信息概览（对齐本地表单垂直标签风格） -->
         <div
-          class="border-border bg-muted/25 rounded-md border px-4 py-3"
+          class="border-border bg-muted/25 rounded border px-4 py-3"
         >
-          <div class="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+          <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-3">
             <div class="min-w-0">
               <div class="text-muted-foreground mb-1 text-xs">
                 {{ $t('permission.personalPermission.adminInfo') }}
@@ -173,8 +173,8 @@ const [Drawer, drawerApi] = useVbenDrawer({
               </div>
             </div>
 
-            <div class="min-w-0 sm:col-span-2">
-              <div class="text-muted-foreground mb-1.5 text-xs">
+            <div class="min-w-0">
+              <div class="text-muted-foreground mb-1 text-xs">
                 {{ $t('permission.personalPermission.rolesInfo') }}
               </div>
               <div

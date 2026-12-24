@@ -371,7 +371,7 @@ function splitChildren(node: PersonalPermissionMenuNode): {
 <template>
   <div
     :class="[
-      'personal-perm-tree border-border bg-background w-full overflow-hidden rounded-md border select-none',
+      'personal-perm-tree border-border bg-background w-full overflow-hidden rounded border select-none',
       { 'personal-perm-tree--readonly': disabled },
     ]"
   >
