@@ -139,6 +139,18 @@ textarea.ant-input,
   font-size: var(--text-sm, 0.875rem) !important;
 }
 
+/** Popconfirm 气泡确认框：标题与描述均跟随 --text-sm（14px） */
+.ant-popconfirm .ant-popconfirm-message,
+.ant-popconfirm .ant-popconfirm-message-title,
+.ant-popconfirm .ant-popconfirm-message > .ant-popconfirm-message-icon .anticon {
+  font-size: var(--text-sm, 0.875rem) !important;
+}
+
+.ant-popconfirm .ant-popconfirm-description {
+  margin-inline-start: calc(var(--text-sm, 0.875rem) + 8px) !important;
+  font-size: var(--text-sm, 0.875rem) !important;
+}
+
 /** Notification / Message：描述跟随 --text-sm；标题略小、图标略收 */
 .ant-notification-notice-description,
 .ant-message-notice-content {
