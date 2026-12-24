@@ -2,6 +2,13 @@
 
 本文件记录 `starship-admin/core` 的对外可见变更。版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)；**以 git tag 为准**（`composer.json` 不写死 `version`）。
 
+## [1.2.9] — 2026-12-24
+
+### Added
+
+- Web 安装向导通过 `GET /admin-api/install/database` 读取当前 `.env` 预填数据库和站点配置，不返回数据库密码
+- 已配置数据库密码且提交时留空，并带上 `password_keep` 时，沿用现有 `DB_PASSWORD`
+
 ## [1.2.7] — 2026-11-27
 
 ### Changed

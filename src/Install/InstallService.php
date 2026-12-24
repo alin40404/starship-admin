@@ -86,6 +86,54 @@ class InstallService
     }
 
     /**
+     * 网页安装向导预填当前环境配置。不返回数据库密码。
+     *
+     * @return array{
+     *   connection: string,
+     *   host: string,
+     *   port: string,
+     *   database: string,
+     *   username: string,
+     *   password_configured: bool,
+     *   prefix: string,
+     *   app_url: string,
+     *   cors_allowed_origins: string
+     * }
+     */
+    public function databaseDefaults(): array
+    {
+        $this->lock->assertNotInstalled();
+
+        $connection = strtolower((string) env('DB_CONNECTION', 'mysql'));
+        if (! in_array($connection, ['mysql', 'sqlite', 'pgsql'], true)) {
+            $connection = 'mysql';
+        }
+
+        $defaultPort = $connection === 'pgsql' ? '5432' : '3306';
+        $database = (string) env('DB_DATABASE', '');
+        if ($database === '') {
+            $database = $connection === 'sqlite' ? 'database/database.sqlite' : 'starship_admin';
+        }
+
+        $appUrl = trim((string) env('APP_URL', ''));
+        if ($appUrl === '') {
+            $appUrl = 'http://127.0.0.1:8000';
+        }
+
+        return [
+            'connection' => $connection,
+            'host' => (string) (env('DB_HOST') ?: '127.0.0.1'),
+            'port' => (string) (env('DB_PORT') ?: $defaultPort),
+            'database' => $database,
+            'username' => (string) (env('DB_USERNAME') ?: 'root'),
+            'password_configured' => (string) env('DB_PASSWORD', '') !== '',
+            'prefix' => (string) (env('DB_PREFIX') ?? 'sa_'),
+            'app_url' => $appUrl,
+            'cors_allowed_origins' => (string) env('CORS_ALLOWED_ORIGINS', ''),
+        ];
+    }
+
+    /**
      * @param  array{
      *   connection?: string,
      *   host?: string|null,
@@ -93,6 +141,7 @@ class InstallService
      *   database?: string|null,
      *   username?: string|null,
      *   password?: string|null,
+     *   password_keep?: bool|null,
      *   prefix?: string|null,
      *   app_url?: string|null,
      *   cors_allowed_origins?: string|null
@@ -174,7 +223,11 @@ class InstallService
             $values['DB_PORT'] = $port;
             $values['DB_DATABASE'] = $database;
             $values['DB_USERNAME'] = $username;
-            $values['DB_PASSWORD'] = (string) ($config['password'] ?? '');
+            $password = (string) ($config['password'] ?? '');
+            if ($password === '' && ! empty($config['password_keep'])) {
+                $password = (string) env('DB_PASSWORD', '');
+            }
+            $values['DB_PASSWORD'] = $password;
         }
 
         if (array_key_exists('prefix', $config) && $config['prefix'] !== null) {
