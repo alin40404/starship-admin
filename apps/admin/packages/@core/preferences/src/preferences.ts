@@ -20,6 +20,7 @@ import {
 } from '@vueuse/core';
 
 import { defaultPreferences } from './config';
+import { applyDefaultThemePrimaryColor } from './constants';
 import { updateCSSVariables } from './update-css-variables';
 
 const STORAGE_KEYS = {
@@ -129,6 +130,9 @@ class PreferenceManager {
       this.customPreferencesExtension,
     );
 
+    // 项目覆盖的主色同步到内置主题「默认」，避免面板色块和重置仍回到底座蓝
+    applyDefaultThemePrimaryColor(this.initialPreferences.theme.colorPrimary);
+
     // 加载缓存的偏好设置并与初始配置合并
     const cachedPreferences = this.loadFromCache() || {};
     const mergedPreference = merge(
@@ -136,6 +140,12 @@ class PreferenceManager {
       cachedPreferences,
       this.initialPreferences,
     );
+
+    // 仍停留在「默认」主题时，跟随当前项目主色；其它内置主题和自定义色保持用户选择
+    if (mergedPreference.theme?.builtinType === 'default') {
+      mergedPreference.theme.colorPrimary =
+        this.initialPreferences.theme.colorPrimary;
+    }
 
     // 更新偏好设置
     this.updatePreferences(mergedPreference);

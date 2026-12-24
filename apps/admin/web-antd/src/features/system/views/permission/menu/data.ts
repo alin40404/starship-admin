@@ -86,7 +86,7 @@ export const BADGE_VARIANT_DISPLAY: Record<string, string> = {
 export const BADGE_VARIANT_SWATCH: Record<string, string> = {
   default: '#22c55e',
   destructive: '#ef4444',
-  primary: '#3b82f6',
+  primary: 'hsl(var(--primary))',
   success: '#22c55e',
   warning: '#eab308',
 };

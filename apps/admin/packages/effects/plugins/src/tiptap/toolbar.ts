@@ -30,20 +30,25 @@ import { COLOR_PRESETS } from '@vben/preferences';
 import { prompt } from '@vben-core/popup-ui';
 
 const headingLevels = [1, 2, 3, 4] as const;
-const editorColorPresets = [
-  'hsl(var(--foreground))',
-  'hsl(var(--warning))',
-  'hsl(var(--success))',
-  'hsl(var(--destructive))',
-  ...COLOR_PRESETS.map((item) => item.color),
-];
-const editorHighlightPresets = [
-  withAlpha('hsl(var(--warning))', 0.45),
-  withAlpha('hsl(var(--success))', 0.35),
-  withAlpha('hsl(var(--primary))', 0.3),
-  withAlpha('hsl(var(--destructive))', 0.3),
-  ...COLOR_PRESETS.map((item) => withAlpha(item.color, 0.4)),
-];
+function getEditorColorPresets() {
+  return [
+    'hsl(var(--foreground))',
+    'hsl(var(--warning))',
+    'hsl(var(--success))',
+    'hsl(var(--destructive))',
+    ...COLOR_PRESETS.map((item) => item.color),
+  ];
+}
+
+function getEditorHighlightPresets() {
+  return [
+    withAlpha('hsl(var(--warning))', 0.45),
+    withAlpha('hsl(var(--success))', 0.35),
+    withAlpha('hsl(var(--primary))', 0.3),
+    withAlpha('hsl(var(--destructive))', 0.3),
+    ...COLOR_PRESETS.map((item) => withAlpha(item.color, 0.4)),
+  ];
+}
 
 function createHeadingMenuItems(): ToolbarMenuItem[] {
   return [
@@ -292,7 +297,7 @@ export function createToolbarGroups(): ToolbarAction[][] {
           apply: (editor, color) =>
             editor.chain().focus().setColor(color).run(),
           clear: (editor) => editor.chain().focus().unsetColor().run(),
-          colors: editorColorPresets,
+          colors: getEditorColorPresets(),
           currentColor: (editor) =>
             editor.getAttributes('textStyle').color as string | undefined,
         },
@@ -309,7 +314,7 @@ export function createToolbarGroups(): ToolbarAction[][] {
           apply: (editor, color) =>
             editor.chain().focus().setHighlight({ color }).run(),
           clear: (editor) => editor.chain().focus().unsetHighlight().run(),
-          colors: editorHighlightPresets,
+          colors: getEditorHighlightPresets(),
           currentColor: (editor) =>
             editor.getAttributes('highlight').color as string | undefined,
         },

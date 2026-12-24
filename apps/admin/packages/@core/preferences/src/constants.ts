@@ -7,9 +7,11 @@ interface BuiltinThemePreset {
   type: BuiltinThemeType;
 }
 
+const DEFAULT_THEME_PRIMARY_COLOR = 'hsl(212 100% 45%)';
+
 const BUILT_IN_THEME_PRESETS: BuiltinThemePreset[] = [
   {
-    color: 'hsl(212 100% 45%)',
+    color: DEFAULT_THEME_PRIMARY_COLOR,
     type: 'default',
   },
   {
@@ -111,6 +113,29 @@ const DEFAULT_TIME_ZONE_OPTIONS: TimezoneOption[] = [
 
 export const COLOR_PRESETS = [...BUILT_IN_THEME_PRESETS].slice(0, 7);
 
-export { BUILT_IN_THEME_PRESETS, DEFAULT_TIME_ZONE_OPTIONS };
+/**
+ * 将内置主题「默认」同步为项目主色。
+ * 偏好面板、登录页色板和重置都会读取这份预设。
+ */
+function applyDefaultThemePrimaryColor(colorPrimary?: string) {
+  const nextColor = colorPrimary?.trim();
+  if (!nextColor) {
+    return;
+  }
+
+  const defaultPreset = BUILT_IN_THEME_PRESETS.find(
+    (item) => item.type === 'default',
+  );
+  if (defaultPreset) {
+    defaultPreset.color = nextColor;
+  }
+}
+
+export {
+  applyDefaultThemePrimaryColor,
+  BUILT_IN_THEME_PRESETS,
+  DEFAULT_THEME_PRIMARY_COLOR,
+  DEFAULT_TIME_ZONE_OPTIONS,
+};
 
 export type { BuiltinThemePreset };

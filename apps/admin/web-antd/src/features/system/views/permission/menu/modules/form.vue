@@ -376,7 +376,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
 
 .menu-drawer-form
   :deep(.menu-form-badge-variant--primary .ant-select-selector .ant-select-selection-item::before) {
-  background-color: #3b82f6;
+  background-color: hsl(var(--primary));
 }
 
 .menu-drawer-form
