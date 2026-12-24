@@ -2,7 +2,7 @@
   #__app-loading__ {
     --loading-bg: #f4f7f9;
     --loading-track: #dbe4ee;
-    --loading-accent: #006fe6;
+    --loading-accent: var(--app-loading-accent, #006fe6);
     --loading-logo-size: 72px;
 
     position: fixed;
@@ -23,7 +23,7 @@
   .dark #__app-loading__ {
     --loading-bg: #101722;
     --loading-track: #2b3749;
-    --loading-accent: #5ba5ff;
+    --loading-accent: var(--app-loading-accent, #5ba5ff);
   }
 
   #__app-loading__.hidden {

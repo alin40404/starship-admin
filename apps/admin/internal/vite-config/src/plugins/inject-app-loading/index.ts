@@ -22,33 +22,41 @@ async function viteInjectAppLoadingPlugin(
   const preferredCacheKey = namespace
     ? `${namespace}-${version}-${envRaw}-preferences-theme`
     : '';
+  const preferredPreferencesKey = namespace
+    ? `${namespace}-${version}-${envRaw}-preferences`
+    : '';
 
-  // 尽早根据 localStorage 偏好给 <html> 打上 dark，避免首屏 Loading 闪浅色
+  let loadingHtml = '';
+  let projectPrimaryColor = 'hsl(212 100% 45%)';
+
+  // 尽早根据 localStorage 偏好给 <html> 打上 dark，并同步 Loading 主色
   // StorageManager 存的是 JSON：{"value":"dark"|"light"|"auto"}
-  const injectScript = `
+  const buildInjectScript = (defaultPrimaryColor: string) => `
   <script data-app-loading="inject-js">
   (function () {
     try {
-      var preferredKey = ${JSON.stringify(preferredCacheKey)};
-      var raw = preferredKey ? localStorage.getItem(preferredKey) : null;
-      if (!raw) {
-        for (var i = 0; i < localStorage.length; i++) {
-          var k = localStorage.key(i);
-          if (k && k.slice(-18) === '-preferences-theme') {
-            raw = localStorage.getItem(k);
-            if (raw) break;
+      function readStorage(key, suffix) {
+        var raw = key ? localStorage.getItem(key) : null;
+        if (!raw && suffix) {
+          for (var i = 0; i < localStorage.length; i++) {
+            var currentKey = localStorage.key(i);
+            if (currentKey && currentKey.slice(-suffix.length) === suffix) {
+              raw = localStorage.getItem(currentKey);
+              if (raw) break;
+            }
           }
         }
-      }
-      var mode = raw;
-      if (raw) {
+        if (!raw) return null;
         try {
           var parsed = JSON.parse(raw);
           if (parsed && typeof parsed === 'object' && 'value' in parsed) {
-            mode = parsed.value;
+            return parsed.value;
           }
         } catch (e) {}
+        return raw;
       }
+
+      var mode = readStorage(${JSON.stringify(preferredCacheKey)}, '-preferences-theme');
       var isDark = false;
       if (mode === 'dark') {
         isDark = true;
@@ -61,12 +69,20 @@ async function viteInjectAppLoadingPlugin(
         isDark = true;
       }
       document.documentElement.classList.toggle('dark', isDark);
+
+      var accent = ${JSON.stringify(defaultPrimaryColor)};
+      var preferences = readStorage(${JSON.stringify(preferredPreferencesKey)}, '-preferences');
+      var cachedPrimary = preferences && preferences.theme && preferences.theme.colorPrimary;
+      if (typeof cachedPrimary === 'string' && cachedPrimary.trim()) {
+        accent = cachedPrimary.trim();
+      }
+      if (accent) {
+        document.documentElement.style.setProperty('--app-loading-accent', accent);
+      }
     } catch (e) {}
   })();
   </script>
 `;
-
-  let loadingHtml = '';
 
   return {
     configResolved: async (config) => {
@@ -74,6 +90,7 @@ async function viteInjectAppLoadingPlugin(
         loadingTemplate,
         config.root,
       );
+      projectPrimaryColor = await readProjectPrimaryColor(config.root);
     },
     enforce: 'pre',
     name: 'vite:inject-app-loading',
@@ -85,7 +102,10 @@ async function viteInjectAppLoadingPlugin(
         // 主题脚本放进 head，尽量赶在首次绘制前；Loading 节点仍注入 body
         let result = html;
         if (result.includes('</head>')) {
-          result = result.replace('</head>', `${injectScript}</head>`);
+          result = result.replace(
+            '</head>',
+            `${buildInjectScript(projectPrimaryColor)}</head>`,
+          );
         }
         const re = /<body\s*>/;
         if (re.test(result)) {
@@ -96,6 +116,23 @@ async function viteInjectAppLoadingPlugin(
       order: 'pre',
     },
   };
+}
+
+/**
+ * 读取项目 preferences.ts 中未注释的 colorPrimary。
+ * 没有覆盖时回退到底座默认主色。
+ */
+async function readProjectPrimaryColor(appRoot = process.cwd()) {
+  const fallback = 'hsl(212 100% 45%)';
+  const preferencesPath = join(appRoot, 'src/preferences.ts');
+  if (!fs.existsSync(preferencesPath)) {
+    return fallback;
+  }
+
+  const source = await fsp.readFile(preferencesPath, 'utf8');
+  const match = source.match(/^\s*colorPrimary:\s*['"]([^'"]+)['"]/m);
+  const color = match?.[1]?.trim();
+  return color || fallback;
 }
 
 /**
