@@ -13,6 +13,7 @@
         </testsuite>
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
+            <directory suffix="Test.php">../modules/System/tests/Feature</directory>
             <directory suffix="Test.php">../modules/Member/tests/Feature</directory>
             <directory suffix="Test.php">../modules/Shop/tests/Feature</directory>
             <directory suffix="Test.php">../modules/Cms/tests/Feature</directory>
