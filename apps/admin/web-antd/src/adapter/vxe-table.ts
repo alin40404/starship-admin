@@ -133,7 +133,7 @@ setupVbenVxeTable({
                   'span',
                   {
                     class: 'whitespace-nowrap text-xs',
-                    style: { color: 'var(--ant-blue-6, #1677ff)' },
+                    style: { color: 'hsl(var(--primary))' },
                   },
                   `+${extraCount}`,
                 )
@@ -253,7 +253,7 @@ setupVbenVxeTable({
               'span',
               {
                 class: 'shrink-0 whitespace-nowrap text-xs',
-                style: { color: 'var(--ant-blue-6, #1677ff)' },
+                style: { color: 'hsl(var(--primary))' },
               },
               `+${extraCount}`,
             ),

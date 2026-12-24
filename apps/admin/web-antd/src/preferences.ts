@@ -42,6 +42,8 @@ export const overridesPreferences = defineOverridesPreferences({
     mode: 'light',
     radius: '0.25',
     fontSize: 16,
+    // 项目品牌主色。覆盖后会同步到内置主题「默认」、默认主色和重置结果。
+    // colorPrimary: 'hsl(212 100% 45%)',
   },
 });
 

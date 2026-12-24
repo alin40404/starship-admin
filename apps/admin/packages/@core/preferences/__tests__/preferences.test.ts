@@ -1,6 +1,18 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import { defaultPreferences } from '../src/config';
+import {
+  applyDefaultThemePrimaryColor,
+  BUILT_IN_THEME_PRESETS,
+} from '../src/constants';
 import { isDarkTheme } from '../src/update-css-variables';
 
 describe('preferences', () => {
@@ -56,6 +68,10 @@ describe('preferences', () => {
     preferenceManager = new PreferenceManager();
   });
 
+  afterEach(() => {
+    applyDefaultThemePrimaryColor(defaultPreferences.theme.colorPrimary);
+  });
+
   it('loads default preferences if no saved preferences found', () => {
     const preferences = preferenceManager.getPreferences();
     expect(preferences).toEqual(defaultPreferences);
@@ -84,6 +100,86 @@ describe('preferences', () => {
     };
 
     expect(preferenceManager.getPreferences()).toEqual(expected);
+  });
+
+  it('syncs project primary color to the default theme preset', async () => {
+    const colorPrimary = 'hsl(171.3 83.8% 33.9%)';
+
+    await preferenceManager.initPreferences({
+      namespace: 'brand-primary',
+      overrides: {
+        theme: { colorPrimary },
+      },
+    });
+
+    expect(preferenceManager.getPreferences().theme.colorPrimary).toBe(
+      colorPrimary,
+    );
+    expect(
+      BUILT_IN_THEME_PRESETS.find((item) => item.type === 'default')?.color,
+    ).toBe(colorPrimary);
+  });
+
+  it('updates cached default theme to the project primary color', async () => {
+    const colorPrimary = 'hsl(171.3 83.8% 33.9%)';
+    vi.mocked(localStorage.getItem).mockImplementation((key) => {
+      if (key === 'cached-default-preferences') {
+        return JSON.stringify({
+          value: {
+            theme: {
+              ...defaultPreferences.theme,
+              builtinType: 'default',
+              colorPrimary: defaultPreferences.theme.colorPrimary,
+            },
+          },
+        });
+      }
+      return null;
+    });
+
+    await preferenceManager.initPreferences({
+      namespace: 'cached-default',
+      overrides: {
+        theme: { colorPrimary },
+      },
+    });
+
+    expect(preferenceManager.getPreferences().theme.builtinType).toBe('default');
+    expect(preferenceManager.getPreferences().theme.colorPrimary).toBe(
+      colorPrimary,
+    );
+  });
+
+  it('keeps a cached non-default theme color', async () => {
+    const cachedPrimary = 'hsl(231 98% 65%)';
+    vi.mocked(localStorage.getItem).mockImplementation((key) => {
+      if (key === 'cached-sky-preferences') {
+        return JSON.stringify({
+          value: {
+            theme: {
+              ...defaultPreferences.theme,
+              builtinType: 'sky-blue',
+              colorPrimary: cachedPrimary,
+            },
+          },
+        });
+      }
+      return null;
+    });
+
+    await preferenceManager.initPreferences({
+      namespace: 'cached-sky',
+      overrides: {
+        theme: { colorPrimary: 'hsl(171.3 83.8% 33.9%)' },
+      },
+    });
+
+    expect(preferenceManager.getPreferences().theme.builtinType).toBe(
+      'sky-blue',
+    );
+    expect(preferenceManager.getPreferences().theme.colorPrimary).toBe(
+      cachedPrimary,
+    );
   });
 
   it('updates theme mode correctly', () => {
