@@ -50,7 +50,7 @@ class ConfigSeeder extends Seeder
             [
                 'key' => 'site.version',
                 'name' => '版本号',
-                'value' => (string) config('system.version', '1.2.9'),
+                'value' => (string) config('system.version', '1.2.10'),
                 'group_name' => 'basic',
                 'type' => 'string',
                 'sort' => 50,
