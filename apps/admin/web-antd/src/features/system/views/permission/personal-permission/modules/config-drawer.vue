@@ -5,9 +5,10 @@ import { computed, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { useVbenDrawer } from '@vben/common-ui';
+import { IconifyIcon } from '@vben/icons';
 import { $t } from '@vben/locales';
 
-import { Alert, Descriptions, message, Spin, TabPane, Tabs, Tag } from 'ant-design-vue';
+import { message, Spin, TabPane, Tabs, Tag } from 'ant-design-vue';
 
 import {
   fetchPersonalPermissionDetail,
@@ -47,13 +48,20 @@ const drawerTitle = computed(() =>
     : $t('permission.personalPermission.configTitle'),
 );
 
-const adminDisplayLabel = computed(() => {
+const adminDisplayName = computed(() => {
   const admin = detail.value?.admin;
   if (!admin) {
     return targetAdminName.value || '-';
   }
-  const name = admin.nickname || admin.real_name || admin.username;
-  return `${name}（${admin.username}，ID: ${admin.id}）`;
+  return admin.nickname || admin.real_name || admin.username;
+});
+
+const adminMetaSuffix = computed(() => {
+  const admin = detail.value?.admin;
+  if (!admin) {
+    return '';
+  }
+  return `${admin.username} · ID ${admin.id}`;
 });
 
 async function loadDetail(adminId: number) {
@@ -131,88 +139,108 @@ const [Drawer, drawerApi] = useVbenDrawer({
 </script>
 
 <template>
-  <Drawer :title="drawerTitle" class="max-w-[780px] w-[94vw]">
+  <Drawer :title="drawerTitle" class="max-w-[720px] w-[92vw]">
     <Spin :spinning="loading" wrapper-class-name="w-full">
-      <div class="space-y-4">
-        <!-- 只读管理员与角色信息 -->
-        <Descriptions
-          bordered
-          :column="{ xs: 1, sm: 2 }"
-          size="small"
+      <div class="personal-perm-drawer space-y-4">
+        <!-- 管理员与角色信息概览（对齐本地表单垂直标签风格） -->
+        <div
+          class="border-border bg-muted/25 rounded-md border px-4 py-3"
         >
-          <Descriptions.Item
-            :label="$t('permission.personalPermission.adminInfo')"
-          >
-            {{ adminDisplayLabel }}
-          </Descriptions.Item>
-          <Descriptions.Item
-            :label="$t('permission.personalPermission.deptInfo')"
-          >
-            {{ detail?.admin.department?.name || $t('system.shared.none') }}
-          </Descriptions.Item>
-          <Descriptions.Item
-            :label="$t('permission.personalPermission.rolesInfo')"
-            :span="2"
-          >
-            <div
-              v-if="detail?.admin.roles?.length"
-              class="flex flex-wrap items-center gap-1.5"
-            >
-              <Tag
-                v-for="role in detail.admin.roles"
-                :key="role.id"
-                color="processing"
-              >
-                {{ role.name }}
-              </Tag>
-            </div>
-            <span v-else class="text-muted-foreground">
-              {{ $t('system.shared.none') }}
-            </span>
-          </Descriptions.Item>
-        </Descriptions>
-
-        <!-- 生效公式与当前调整统计 -->
-        <Alert show-icon type="info">
-          <template #message>
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span>{{ $t('permission.personalPermission.formulaHint') }}</span>
-              <div class="flex items-center gap-1.5">
-                <Tag color="warning">
-                  {{
-                    $t('permission.personalPermission.grantCountBadge', [
-                      grantMenuIds.length,
-                    ])
-                  }}
-                </Tag>
-                <Tag color="error">
-                  {{
-                    $t('permission.personalPermission.denyCountBadge', [
-                      denyMenuIds.length,
-                    ])
-                  }}
-                </Tag>
+          <div class="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+            <div class="min-w-0">
+              <div class="text-muted-foreground mb-1 text-xs">
+                {{ $t('permission.personalPermission.adminInfo') }}
+              </div>
+              <div class="flex flex-wrap items-baseline gap-1.5">
+                <span class="text-foreground text-sm font-medium">
+                  {{ adminDisplayName }}
+                </span>
+                <span
+                  v-if="adminMetaSuffix"
+                  class="text-muted-foreground text-xs"
+                >
+                  {{ adminMetaSuffix }}
+                </span>
               </div>
             </div>
-          </template>
-        </Alert>
+
+            <div class="min-w-0">
+              <div class="text-muted-foreground mb-1 text-xs">
+                {{ $t('permission.personalPermission.deptInfo') }}
+              </div>
+              <div class="text-foreground text-sm">
+                {{ detail?.admin.department?.name || $t('system.shared.none') }}
+              </div>
+            </div>
+
+            <div class="min-w-0 sm:col-span-2">
+              <div class="text-muted-foreground mb-1.5 text-xs">
+                {{ $t('permission.personalPermission.rolesInfo') }}
+              </div>
+              <div
+                v-if="detail?.admin.roles?.length"
+                class="flex flex-wrap items-center gap-1.5"
+              >
+                <Tag
+                  v-for="role in detail.admin.roles"
+                  :key="role.id"
+                  class="m-0"
+                  color="processing"
+                >
+                  {{ role.name }}
+                </Tag>
+              </div>
+              <span v-else class="text-muted-foreground text-sm">
+                {{ $t('system.shared.none') }}
+              </span>
+            </div>
+          </div>
+
+          <div
+            class="border-border/60 text-muted-foreground mt-3 flex items-start gap-1.5 border-t pt-2.5 text-xs leading-relaxed"
+          >
+            <IconifyIcon
+              class="text-primary mt-0.5 size-3.5 shrink-0"
+              icon="lucide:info"
+            />
+            <span>{{ $t('permission.personalPermission.formulaHint') }}</span>
+          </div>
+        </div>
 
         <!-- 个人追加 / 个人收回双 Tab -->
-        <Tabs v-model:active-key="activeTab">
+        <Tabs v-model:active-key="activeTab" class="personal-perm-tabs">
+          <template #rightExtra>
+            <div class="flex items-center gap-1.5">
+              <Tag class="m-0" color="warning">
+                {{
+                  $t('permission.personalPermission.grantCountBadge', [
+                    grantMenuIds.length,
+                  ])
+                }}
+              </Tag>
+              <Tag class="m-0" color="error">
+                {{
+                  $t('permission.personalPermission.denyCountBadge', [
+                    denyMenuIds.length,
+                  ])
+                }}
+              </Tag>
+            </div>
+          </template>
+
           <TabPane key="grant">
             <template #tab>
               <span class="inline-flex items-center gap-1.5">
                 <span>{{ $t('permission.personalPermission.tabGrant') }}</span>
-                <Tag
+                <span
                   v-if="grantMenuIds.length > 0"
-                  class="m-0"
-                  color="warning"
+                  class="rounded bg-amber-500/15 px-1.5 text-[11px] font-medium leading-4 text-amber-600 dark:text-amber-400"
                 >
                   +{{ grantMenuIds.length }}
-                </Tag>
+                </span>
               </span>
             </template>
-            <p class="text-muted-foreground mb-2 text-xs">
+            <p class="text-muted-foreground mb-2.5 text-xs leading-relaxed">
               {{ $t('permission.personalPermission.grantHint') }}
             </p>
             <PermissionTree
@@ -228,16 +256,15 @@ const [Drawer, drawerApi] = useVbenDrawer({
             <template #tab>
               <span class="inline-flex items-center gap-1.5">
                 <span>{{ $t('permission.personalPermission.tabDeny') }}</span>
-                <Tag
+                <span
                   v-if="denyMenuIds.length > 0"
-                  class="m-0"
-                  color="error"
+                  class="bg-destructive/15 text-destructive rounded px-1.5 text-[11px] font-medium leading-4"
                 >
                   -{{ denyMenuIds.length }}
-                </Tag>
+                </span>
               </span>
             </template>
-            <p class="text-muted-foreground mb-2 text-xs">
+            <p class="text-muted-foreground mb-2.5 text-xs leading-relaxed">
               {{ $t('permission.personalPermission.denyHint') }}
             </p>
             <PermissionTree
@@ -253,3 +280,9 @@ const [Drawer, drawerApi] = useVbenDrawer({
     </Spin>
   </Drawer>
 </template>
+
+<style scoped>
+.personal-perm-tabs :deep(.ant-tabs-nav) {
+  margin-bottom: 0.75rem;
+}
+</style>

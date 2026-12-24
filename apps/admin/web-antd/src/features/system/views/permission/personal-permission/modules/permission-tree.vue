@@ -1,13 +1,15 @@
 <script lang="ts" setup>
 import type { PersonalPermissionMenuNode } from '#/features/system/api/personal-permission';
 
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 
-import { ChevronRight, IconifyIcon } from '@vben/icons';
+import { VbenCheckbox } from '@vben/common-ui';
+import { IconifyIcon } from '@vben/icons';
 import { $t, i18n } from '@vben/locales';
 
-import { Checkbox, Empty, Input, Tag } from 'ant-design-vue';
+import { Empty, Input } from 'ant-design-vue';
 
+import { ROLE_PERMISSION_CHECK_ALL_ICON } from '#/features/system/views/permission/role/data';
 import { resolveMenuI18nKey } from '#/utils/menu-i18n';
 
 const props = withDefaults(
@@ -31,7 +33,6 @@ const MENU_TYPE_CATALOG = 1;
 const MENU_TYPE_BUTTON = 3;
 
 const searchText = ref('');
-const collapsedIds = ref<Set<number>>(new Set());
 
 const roleSet = computed(() => new Set<number>(props.roleMenuIds));
 const selectedSet = computed(() => new Set<number>(props.modelValue));
@@ -165,51 +166,6 @@ const allOperableIds = computed<number[]>(() => {
   walk(effectiveNodes.value);
   return ids;
 });
-
-/** 所有目录/可折叠节点 ID */
-const allCatalogIds = computed<number[]>(() => {
-  const ids: number[] = [];
-  const walk = (list: PersonalPermissionMenuNode[]) => {
-    for (const item of list) {
-      if (item.type === MENU_TYPE_CATALOG && item.children?.length) {
-        ids.push(item.id);
-      }
-      if (item.children?.length) {
-        walk(item.children);
-      }
-    }
-  };
-  walk(effectiveNodes.value);
-  return ids;
-});
-
-const isAllExpanded = computed(
-  () =>
-    allCatalogIds.value.length > 0 &&
-    allCatalogIds.value.every((id) => !collapsedIds.value.has(id)),
-);
-
-function toggleExpandAll() {
-  if (isAllExpanded.value) {
-    collapsedIds.value = new Set(allCatalogIds.value);
-  } else {
-    collapsedIds.value = new Set();
-  }
-}
-
-function toggleCatalogCollapse(id: number) {
-  const next = new Set(collapsedIds.value);
-  if (next.has(id)) {
-    next.delete(id);
-  } else {
-    next.add(id);
-  }
-  collapsedIds.value = next;
-}
-
-function isCollapsed(id: number): boolean {
-  return collapsedIds.value.has(id);
-}
 
 /** 判断某个具体节点当前是否处于视觉「已勾选」状态 */
 function isConcreteChecked(id: number): boolean {
@@ -394,14 +350,6 @@ function onToggleNode(node: PersonalPermissionMenuNode, nextChecked: boolean) {
   emitIds(next);
 }
 
-/** 切换模式或树变更时重置折叠状态 */
-watch(
-  () => props.nodes,
-  () => {
-    collapsedIds.value = new Set();
-  },
-);
-
 /** 拆分子节点为「按钮列表」和「下级菜单/目录」以便分层排版 */
 function splitChildren(node: PersonalPermissionMenuNode): {
   buttons: PersonalPermissionMenuNode[];
@@ -421,51 +369,52 @@ function splitChildren(node: PersonalPermissionMenuNode): {
 </script>
 
 <template>
-  <div class="personal-perm-tree w-full">
+  <div
+    :class="[
+      'personal-perm-tree border-border bg-background w-full overflow-hidden rounded-md border select-none',
+      { 'personal-perm-tree--readonly': disabled },
+    ]"
+  >
+    <!-- 顶部全选与筛选工具行（对齐角色权限树顶部行） -->
     <div
-      class="border-border bg-muted/30 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2"
+      class="perm-toolbar border-border/70 flex items-center justify-between gap-3 border-b"
     >
-      <div class="flex flex-wrap items-center gap-4">
-        <Checkbox
-          :checked="checkAllState.checked"
+      <div class="perm-check-all shrink-0">
+        <VbenCheckbox
           :disabled="checkAllState.disabled"
           :indeterminate="checkAllState.indeterminate"
-          @change="(e) => onToggleCheckAll(Boolean(e.target.checked))"
+          :model-value="checkAllState.checked || checkAllState.indeterminate"
+          @update:model-value="onToggleCheckAll(!checkAllState.checked)"
         >
-          <span class="font-medium">
-            {{
-              mode === 'grant'
-                ? $t('permission.personalPermission.checkAllGrant')
-                : $t('permission.personalPermission.checkAllKeep')
-            }}
+          <span
+            class="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium leading-5 text-foreground"
+          >
+            <IconifyIcon
+              class="text-primary size-4 shrink-0"
+              :icon="ROLE_PERMISSION_CHECK_ALL_ICON"
+            />
+            <span>
+              {{
+                mode === 'grant'
+                  ? $t('permission.personalPermission.checkAllGrant')
+                  : $t('permission.personalPermission.checkAllKeep')
+              }}
+            </span>
           </span>
-        </Checkbox>
-        <button
-          v-if="allCatalogIds.length > 0"
-          class="text-primary hover:text-primary/80 cursor-pointer text-xs transition"
-          type="button"
-          @click="toggleExpandAll"
-        >
-          {{
-            isAllExpanded
-              ? $t('permission.personalPermission.collapseAll')
-              : $t('permission.personalPermission.expandAll')
-          }}
-        </button>
+        </VbenCheckbox>
       </div>
-      <Input
-        v-model:value="searchText"
-        allow-clear
-        class="w-full sm:w-56"
-        size="small"
-        :placeholder="$t('permission.personalPermission.searchMenuPlaceholder')"
-      />
+
+      <div class="perm-search-wrap shrink-0">
+        <Input
+          v-model:value="searchText"
+          allow-clear
+          size="small"
+          :placeholder="$t('permission.personalPermission.searchMenuPlaceholder')"
+        />
+      </div>
     </div>
 
-    <div
-      v-if="filteredNodes.length === 0"
-      class="border-border rounded-md border py-8"
-    >
+    <div v-if="filteredNodes.length === 0" class="py-8">
       <Empty
         :description="
           mode === 'grant'
@@ -475,326 +424,392 @@ function splitChildren(node: PersonalPermissionMenuNode): {
       />
     </div>
 
-    <div
-      v-else
-      class="border-border divide-border max-h-[54vh] divide-y overflow-y-auto rounded-md border"
-    >
+    <!-- 权限树主体：完全对齐角色权限树（默认全展开、VbenCheckbox、checkbox 首列对齐、三级层次） -->
+    <div v-else class="pb-2">
       <div
         v-for="topNode in filteredNodes"
         :key="topNode.id"
         class="perm-group"
       >
-        <!-- 一级：目录（或顶层菜单） -->
-        <div
-          class="perm-catalog flex items-center justify-between gap-2 px-3 py-2"
-        >
-          <div class="flex min-w-0 flex-1 items-center gap-2">
-            <button
-              v-if="topNode.type === MENU_TYPE_CATALOG && topNode.children?.length"
-              class="text-muted-foreground hover:text-foreground flex size-5 shrink-0 cursor-pointer items-center justify-center rounded transition"
-              type="button"
-              @click="toggleCatalogCollapse(topNode.id)"
-            >
-              <ChevronRight
-                class="size-4 transition-transform"
-                :class="{ 'rotate-90': !isCollapsed(topNode.id) }"
+        <!-- 一级：目录模块 -->
+        <div class="perm-catalog">
+          <VbenCheckbox
+            :disabled="isNodeLocked(topNode)"
+            :indeterminate="getNodeCheckState(topNode).indeterminate"
+            :model-value="
+              getNodeCheckState(topNode).checked ||
+              getNodeCheckState(topNode).indeterminate
+            "
+            @update:model-value="
+              onToggleNode(topNode, !getNodeCheckState(topNode).checked)
+            "
+          >
+            <span class="inline-flex min-w-0 items-center gap-1.5">
+              <IconifyIcon
+                v-if="topNode.icon"
+                class="text-primary size-4 shrink-0"
+                :icon="topNode.icon"
               />
-            </button>
-            <Checkbox
-              :checked="getNodeCheckState(topNode).checked"
-              :disabled="isNodeLocked(topNode)"
-              :indeterminate="getNodeCheckState(topNode).indeterminate"
-              @change="
-                (e) => onToggleNode(topNode, Boolean(e.target.checked))
-              "
-            >
-              <span class="inline-flex items-center gap-1.5 font-semibold">
-                <IconifyIcon
-                  v-if="topNode.icon"
-                  class="text-primary size-4 shrink-0"
-                  :icon="topNode.icon"
-                />
-                <span>{{ resolveNodeTitle(topNode) }}</span>
+              <span class="perm-catalog-label truncate">
+                {{ resolveNodeTitle(topNode) }}
               </span>
-            </Checkbox>
-            <Tag
-              v-if="
-                mode === 'grant' &&
-                isConcreteNode(topNode) &&
-                roleSet.has(topNode.id)
-              "
-              class="perm-mini-tag"
-              color="default"
-            >
-              {{ $t('permission.personalPermission.roleOwnedTag') }}
-            </Tag>
-            <Tag
-              v-else-if="
-                mode === 'grant' &&
-                isConcreteNode(topNode) &&
-                selectedSet.has(topNode.id)
-              "
-              class="perm-mini-tag"
-              color="warning"
-            >
-              {{ $t('permission.personalPermission.grantedTag') }}
-            </Tag>
-            <Tag
-              v-else-if="
-                mode === 'deny' &&
-                isConcreteNode(topNode) &&
-                selectedSet.has(topNode.id)
-              "
-              class="perm-mini-tag"
-              color="error"
-            >
-              {{ $t('permission.personalPermission.deniedTag') }}
-            </Tag>
-          </div>
+            </span>
+          </VbenCheckbox>
+
+          <span
+            v-if="
+              mode === 'grant' &&
+              isConcreteNode(topNode) &&
+              roleSet.has(topNode.id)
+            "
+            class="perm-badge perm-badge--role"
+          >
+            {{ $t('permission.personalPermission.roleOwnedTag') }}
+          </span>
+          <span
+            v-else-if="
+              mode === 'grant' &&
+              isConcreteNode(topNode) &&
+              selectedSet.has(topNode.id)
+            "
+            class="perm-badge perm-badge--grant"
+          >
+            {{ $t('permission.personalPermission.grantedTag') }}
+          </span>
+          <span
+            v-else-if="
+              mode === 'deny' &&
+              isConcreteNode(topNode) &&
+              selectedSet.has(topNode.id)
+            "
+            class="perm-badge perm-badge--deny"
+          >
+            {{ $t('permission.personalPermission.deniedTag') }}
+          </span>
         </div>
 
         <!-- 子级内容 -->
-        <div
-          v-if="topNode.children?.length && !isCollapsed(topNode.id)"
-          class="bg-background px-3 py-2"
-        >
+        <template v-if="topNode.children?.length">
           <!-- 若顶层直接带按钮 -->
           <div
             v-if="splitChildren(topNode).buttons.length > 0"
-            class="mb-2 grid grid-cols-2 gap-x-3 gap-y-1.5 pl-6 sm:grid-cols-4"
+            class="perm-btn-grid"
           >
             <div
               v-for="btn in splitChildren(topNode).buttons"
               :key="btn.id"
-              class="flex min-w-0 items-center gap-1"
+              class="perm-btn-item"
             >
-              <Checkbox
-                :checked="isConcreteChecked(btn.id)"
+              <VbenCheckbox
                 :disabled="isNodeLocked(btn)"
-                @change="(e) => onToggleNode(btn, Boolean(e.target.checked))"
+                :model-value="isConcreteChecked(btn.id)"
+                @update:model-value="
+                  onToggleNode(btn, !isConcreteChecked(btn.id))
+                "
               >
                 <span
-                  class="perm-btn-label truncate"
+                  class="perm-btn-label"
                   :class="{
-                    'text-muted-foreground line-through':
+                    'perm-label--denied':
                       mode === 'deny' && selectedSet.has(btn.id),
-                    'text-warning font-medium':
+                    'perm-label--granted':
                       mode === 'grant' && selectedSet.has(btn.id),
                   }"
                   :title="resolveNodeTitle(btn)"
                 >
                   {{ resolveNodeTitle(btn) }}
                 </span>
-              </Checkbox>
-              <Tag
+              </VbenCheckbox>
+              <span
                 v-if="mode === 'grant' && roleSet.has(btn.id)"
-                class="perm-mini-tag"
-                color="default"
+                class="perm-badge perm-badge--role"
               >
                 {{ $t('permission.personalPermission.roleOwnedTag') }}
-              </Tag>
+              </span>
             </div>
           </div>
 
           <!-- 二级：页面菜单 / 子目录 -->
-          <div
+          <template
             v-for="menuNode in splitChildren(topNode).subMenus"
             :key="menuNode.id"
-            class="perm-menu-block py-1.5"
           >
-            <div class="flex flex-wrap items-center gap-1.5 pl-4">
-              <Checkbox
-                :checked="getNodeCheckState(menuNode).checked"
+            <div class="perm-menu">
+              <VbenCheckbox
                 :disabled="isNodeLocked(menuNode)"
                 :indeterminate="getNodeCheckState(menuNode).indeterminate"
-                @change="
-                  (e) => onToggleNode(menuNode, Boolean(e.target.checked))
+                :model-value="
+                  getNodeCheckState(menuNode).checked ||
+                  getNodeCheckState(menuNode).indeterminate
+                "
+                @update:model-value="
+                  onToggleNode(menuNode, !getNodeCheckState(menuNode).checked)
                 "
               >
-                <span
-                  class="inline-flex items-center gap-1.5"
-                  :class="{
-                    'text-muted-foreground line-through':
-                      mode === 'deny' &&
-                      isConcreteNode(menuNode) &&
-                      selectedSet.has(menuNode.id),
-                    'text-warning font-medium':
-                      mode === 'grant' &&
-                      isConcreteNode(menuNode) &&
-                      selectedSet.has(menuNode.id),
-                  }"
-                >
+                <span class="inline-flex min-w-0 items-center gap-1.5">
                   <IconifyIcon
                     v-if="menuNode.icon"
-                    class="text-primary/80 size-4 shrink-0"
+                    class="text-primary size-4 shrink-0"
                     :icon="menuNode.icon"
                   />
-                  <span>{{ resolveNodeTitle(menuNode) }}</span>
+                  <span
+                    class="perm-menu-label truncate"
+                    :class="{
+                      'perm-label--denied':
+                        mode === 'deny' &&
+                        isConcreteNode(menuNode) &&
+                        selectedSet.has(menuNode.id),
+                      'perm-label--granted':
+                        mode === 'grant' &&
+                        isConcreteNode(menuNode) &&
+                        selectedSet.has(menuNode.id),
+                    }"
+                  >
+                    {{ resolveNodeTitle(menuNode) }}
+                  </span>
                 </span>
-              </Checkbox>
-              <Tag
+              </VbenCheckbox>
+
+              <span
                 v-if="
                   mode === 'grant' &&
                   isConcreteNode(menuNode) &&
                   roleSet.has(menuNode.id)
                 "
-                class="perm-mini-tag"
-                color="default"
+                class="perm-badge perm-badge--role"
               >
                 {{ $t('permission.personalPermission.roleOwnedTag') }}
-              </Tag>
-              <Tag
+              </span>
+              <span
                 v-else-if="
                   mode === 'grant' &&
                   isConcreteNode(menuNode) &&
                   selectedSet.has(menuNode.id)
                 "
-                class="perm-mini-tag"
-                color="warning"
+                class="perm-badge perm-badge--grant"
               >
                 {{ $t('permission.personalPermission.grantedTag') }}
-              </Tag>
-              <Tag
+              </span>
+              <span
                 v-else-if="
                   mode === 'deny' &&
                   isConcreteNode(menuNode) &&
                   selectedSet.has(menuNode.id)
                 "
-                class="perm-mini-tag"
-                color="error"
+                class="perm-badge perm-badge--deny"
               >
                 {{ $t('permission.personalPermission.deniedTag') }}
-              </Tag>
+              </span>
             </div>
 
-            <!-- 三级：按钮权限（每行 4 列，移动端 2 列） -->
+            <!-- 三级：按钮权限（每行 4 列，移动端 3 列，对齐角色权限树） -->
             <div
               v-if="splitChildren(menuNode).buttons.length > 0"
-              class="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1.5 pl-10 sm:grid-cols-4"
+              class="perm-btn-grid"
             >
               <div
                 v-for="btn in splitChildren(menuNode).buttons"
                 :key="btn.id"
-                class="flex min-w-0 items-center gap-1"
+                class="perm-btn-item"
               >
-                <Checkbox
-                  :checked="isConcreteChecked(btn.id)"
+                <VbenCheckbox
                   :disabled="isNodeLocked(btn)"
-                  @change="(e) => onToggleNode(btn, Boolean(e.target.checked))"
+                  :model-value="isConcreteChecked(btn.id)"
+                  @update:model-value="
+                    onToggleNode(btn, !isConcreteChecked(btn.id))
+                  "
                 >
                   <span
-                    class="perm-btn-label truncate"
+                    class="perm-btn-label"
                     :class="{
-                      'text-muted-foreground line-through':
+                      'perm-label--denied':
                         mode === 'deny' && selectedSet.has(btn.id),
-                      'text-warning font-medium':
+                      'perm-label--granted':
                         mode === 'grant' && selectedSet.has(btn.id),
                     }"
                     :title="resolveNodeTitle(btn)"
                   >
                     {{ resolveNodeTitle(btn) }}
                   </span>
-                </Checkbox>
-                <Tag
+                </VbenCheckbox>
+                <span
                   v-if="mode === 'grant' && roleSet.has(btn.id)"
-                  class="perm-mini-tag"
-                  color="default"
+                  class="perm-badge perm-badge--role"
                 >
                   {{ $t('permission.personalPermission.roleOwnedTag') }}
-                </Tag>
+                </span>
               </div>
             </div>
 
-            <!-- 若存在更深层子菜单（如三级菜单） -->
-            <div
+            <!-- 更深层子菜单（如三级菜单） -->
+            <template
               v-for="deepNode in splitChildren(menuNode).subMenus"
               :key="deepNode.id"
-              class="mt-1.5 pl-8"
             >
-              <div class="flex flex-wrap items-center gap-1.5">
-                <Checkbox
-                  :checked="getNodeCheckState(deepNode).checked"
+              <div class="perm-menu">
+                <VbenCheckbox
                   :disabled="isNodeLocked(deepNode)"
                   :indeterminate="getNodeCheckState(deepNode).indeterminate"
-                  @change="
-                    (e) => onToggleNode(deepNode, Boolean(e.target.checked))
+                  :model-value="
+                    getNodeCheckState(deepNode).checked ||
+                    getNodeCheckState(deepNode).indeterminate
+                  "
+                  @update:model-value="
+                    onToggleNode(deepNode, !getNodeCheckState(deepNode).checked)
                   "
                 >
-                  <span
-                    :class="{
-                      'text-muted-foreground line-through':
-                        mode === 'deny' &&
-                        isConcreteNode(deepNode) &&
-                        selectedSet.has(deepNode.id),
-                      'text-warning font-medium':
-                        mode === 'grant' &&
-                        isConcreteNode(deepNode) &&
-                        selectedSet.has(deepNode.id),
-                    }"
-                  >
-                    {{ resolveNodeTitle(deepNode) }}
+                  <span class="inline-flex min-w-0 items-center gap-1.5">
+                    <IconifyIcon
+                      v-if="deepNode.icon"
+                      class="text-primary size-4 shrink-0"
+                      :icon="deepNode.icon"
+                    />
+                    <span
+                      class="perm-menu-label truncate"
+                      :class="{
+                        'perm-label--denied':
+                          mode === 'deny' &&
+                          isConcreteNode(deepNode) &&
+                          selectedSet.has(deepNode.id),
+                        'perm-label--granted':
+                          mode === 'grant' &&
+                          isConcreteNode(deepNode) &&
+                          selectedSet.has(deepNode.id),
+                      }"
+                    >
+                      {{ resolveNodeTitle(deepNode) }}
+                    </span>
                   </span>
-                </Checkbox>
-                <Tag
+                </VbenCheckbox>
+
+                <span
                   v-if="
                     mode === 'grant' &&
                     isConcreteNode(deepNode) &&
                     roleSet.has(deepNode.id)
                   "
-                  class="perm-mini-tag"
-                  color="default"
+                  class="perm-badge perm-badge--role"
                 >
                   {{ $t('permission.personalPermission.roleOwnedTag') }}
-                </Tag>
+                </span>
+                <span
+                  v-else-if="
+                    mode === 'grant' &&
+                    isConcreteNode(deepNode) &&
+                    selectedSet.has(deepNode.id)
+                  "
+                  class="perm-badge perm-badge--grant"
+                >
+                  {{ $t('permission.personalPermission.grantedTag') }}
+                </span>
+                <span
+                  v-else-if="
+                    mode === 'deny' &&
+                    isConcreteNode(deepNode) &&
+                    selectedSet.has(deepNode.id)
+                  "
+                  class="perm-badge perm-badge--deny"
+                >
+                  {{ $t('permission.personalPermission.deniedTag') }}
+                </span>
               </div>
+
               <div
                 v-if="splitChildren(deepNode).buttons.length > 0"
-                class="mt-1 grid grid-cols-2 gap-x-3 gap-y-1.5 pl-6 sm:grid-cols-4"
+                class="perm-btn-grid"
               >
                 <div
                   v-for="deepBtn in splitChildren(deepNode).buttons"
                   :key="deepBtn.id"
-                  class="flex min-w-0 items-center gap-1"
+                  class="perm-btn-item"
                 >
-                  <Checkbox
-                    :checked="isConcreteChecked(deepBtn.id)"
+                  <VbenCheckbox
                     :disabled="isNodeLocked(deepBtn)"
-                    @change="
-                      (e) => onToggleNode(deepBtn, Boolean(e.target.checked))
+                    :model-value="isConcreteChecked(deepBtn.id)"
+                    @update:model-value="
+                      onToggleNode(deepBtn, !isConcreteChecked(deepBtn.id))
                     "
                   >
                     <span
-                      class="perm-btn-label truncate"
+                      class="perm-btn-label"
                       :class="{
-                        'text-muted-foreground line-through':
+                        'perm-label--denied':
                           mode === 'deny' && selectedSet.has(deepBtn.id),
-                        'text-warning font-medium':
+                        'perm-label--granted':
                           mode === 'grant' && selectedSet.has(deepBtn.id),
                       }"
+                      :title="resolveNodeTitle(deepBtn)"
                     >
                       {{ resolveNodeTitle(deepBtn) }}
                     </span>
-                  </Checkbox>
-                  <Tag
+                  </VbenCheckbox>
+                  <span
                     v-if="mode === 'grant' && roleSet.has(deepBtn.id)"
-                    class="perm-mini-tag"
-                    color="default"
+                    class="perm-badge perm-badge--role"
                   >
                     {{ $t('permission.personalPermission.roleOwnedTag') }}
-                  </Tag>
+                  </span>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
+            </template>
+          </template>
+        </template>
       </div>
     </div>
   </div>
 </template>
 
 <style scoped>
+/** 与角色权限树（role/modules/form.vue）保持完全一致的排版节奏、复选框与层次 */
+.personal-perm-tree {
+  --perm-tree-pl: 1rem;
+}
+
+/* 统一 VbenCheckbox 内部布局，使复选框与图标/文字间距与角色权限树一致 */
+.personal-perm-tree :deep(.flex.items-center > label) {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  margin-left: 0.375rem;
+}
+
+.personal-perm-tree :deep(.flex.items-center:has(button[disabled]) > label) {
+  cursor: not-allowed;
+}
+
+.personal-perm-tree :deep(button[role='checkbox']) {
+  flex-shrink: 0;
+}
+
+/* 角色已有（锁定）或只读态复选框：对齐角色权限树只读样式 */
+.personal-perm-tree
+  :deep(button[role='checkbox'][data-state='checked'][data-disabled]) {
+  border-color: hsl(var(--border));
+  background: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
+  opacity: 0.9;
+}
+
+.perm-toolbar {
+  padding: 0.375rem 0.75rem 0.375rem var(--perm-tree-pl);
+}
+
+.perm-search-wrap {
+  width: 210px;
+  max-width: 50%;
+}
+
+/* 一级：目录模块 */
+.perm-group + .perm-group .perm-catalog {
+  margin-top: 0.75rem;
+}
+
 .perm-catalog {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem 0.5rem var(--perm-tree-pl);
   background: hsl(var(--muted) / 0.45);
 }
 
@@ -808,18 +823,114 @@ function splitChildren(node: PersonalPermissionMenuNode): {
   content: '';
 }
 
-.perm-menu-block + .perm-menu-block {
-  border-top: 1px dashed hsl(var(--border) / 0.65);
+.perm-catalog-label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.375rem;
+  color: hsl(var(--foreground));
+}
+
+/* 二级：页面菜单 */
+.perm-menu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.375rem;
+  padding: 0.375rem 0.75rem 0.25rem var(--perm-tree-pl);
+}
+
+.perm-menu-label {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.125rem;
+  color: hsl(var(--foreground) / 0.78);
+}
+
+/* 三级：按钮权限，桌面每行 4 列，移动端每行 3 列 */
+.perm-btn-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 0.125rem 0.5rem 0.25rem var(--perm-tree-pl);
+}
+
+@media (max-width: 767px) {
+  .perm-btn-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding-inline: 0.5rem 0.375rem;
+  }
+}
+
+.perm-btn-item {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem 0.25rem 0;
+}
+
+.perm-btn-item > .flex.items-center {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.perm-btn-item :deep(.flex.items-center > label) {
+  overflow: hidden;
 }
 
 .perm-btn-label {
-  font-size: var(--admin-font-control);
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.125rem;
+  color: hsl(var(--foreground) / 0.78);
 }
 
-.perm-mini-tag {
-  margin-inline-end: 0;
-  padding-inline: 0.375rem;
-  font-size: var(--admin-font-search-xs);
-  line-height: 1.25;
+/* 追加 / 收回状态文案 */
+.perm-label--granted {
+  font-weight: 500;
+  color: hsl(var(--warning, 38 92% 50%));
+}
+
+.perm-label--denied {
+  color: hsl(var(--muted-foreground));
+  text-decoration: line-through;
+}
+
+/* 轻量行内状态徽标 */
+.perm-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  border-radius: 0.25rem;
+  padding: 0 0.375rem;
+  font-size: 0.6875rem;
+  line-height: 1.125rem;
+  border: 1px solid transparent;
+}
+
+.perm-badge--role {
+  background: hsl(var(--muted) / 0.7);
+  border-color: hsl(var(--border) / 0.8);
+  color: hsl(var(--muted-foreground));
+}
+
+.perm-badge--grant {
+  background: rgb(245 158 11 / 12%);
+  border-color: rgb(245 158 11 / 28%);
+  color: rgb(217 119 6);
+}
+
+.perm-badge--deny {
+  background: hsl(var(--destructive) / 10%);
+  border-color: hsl(var(--destructive) / 25%);
+  color: hsl(var(--destructive));
+}
+
+.personal-perm-tree--readonly {
+  color: hsl(var(--muted-foreground));
 }
 </style>
