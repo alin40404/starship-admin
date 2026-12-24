@@ -197,10 +197,10 @@ const [Drawer, drawerApi] = useVbenDrawer({
           </div>
 
           <div
-            class="border-border/60 text-muted-foreground mt-3 flex items-start gap-1.5 border-t pt-2.5 text-xs leading-relaxed"
+            class="bg-primary/[0.06] text-foreground/75 mt-3 flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs leading-relaxed"
           >
             <IconifyIcon
-              class="text-primary mt-0.5 size-3.5 shrink-0"
+              class="text-primary size-3.5 shrink-0"
               icon="lucide:info"
             />
             <span>{{ $t('permission.personalPermission.formulaHint') }}</span>
@@ -240,7 +240,9 @@ const [Drawer, drawerApi] = useVbenDrawer({
                 </span>
               </span>
             </template>
-            <p class="text-muted-foreground mb-2.5 text-xs leading-relaxed">
+            <p
+              class="text-foreground/70 mb-2.5 rounded-r border-l-2 border-amber-500/60 bg-amber-500/[0.05] px-2.5 py-1.5 text-xs leading-relaxed"
+            >
               {{ $t('permission.personalPermission.grantHint') }}
             </p>
             <PermissionTree
@@ -264,7 +266,9 @@ const [Drawer, drawerApi] = useVbenDrawer({
                 </span>
               </span>
             </template>
-            <p class="text-muted-foreground mb-2.5 text-xs leading-relaxed">
+            <p
+              class="border-destructive/50 bg-destructive/[0.05] text-foreground/70 mb-2.5 rounded-r border-l-2 px-2.5 py-1.5 text-xs leading-relaxed"
+            >
               {{ $t('permission.personalPermission.denyHint') }}
             </p>
             <PermissionTree
