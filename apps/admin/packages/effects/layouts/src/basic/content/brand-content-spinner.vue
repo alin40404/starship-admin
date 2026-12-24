@@ -88,7 +88,7 @@ function onTransitionEnd() {
 <style scoped>
 .brand-spinner {
   --brand-spinner-track: #dbe4ee;
-  --brand-spinner-accent: #006fe6;
+  --brand-spinner-accent: hsl(var(--primary));
 
   display: grid;
   place-items: center;
@@ -97,7 +97,7 @@ function onTransitionEnd() {
 html.dark .brand-spinner,
 .dark .brand-spinner {
   --brand-spinner-track: #2b3749;
-  --brand-spinner-accent: #5ba5ff;
+  --brand-spinner-accent: hsl(var(--primary));
 }
 
 .brand-spinner__group {
