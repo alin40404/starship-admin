@@ -7,7 +7,7 @@ import { VbenCheckbox } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/icons';
 import { $t, i18n } from '@vben/locales';
 
-import { Empty, Input } from 'ant-design-vue';
+import { Empty, Input, Tooltip } from 'ant-design-vue';
 
 import { ROLE_PERMISSION_CHECK_ALL_ICON } from '#/features/system/views/permission/role/data';
 import { resolveMenuI18nKey } from '#/utils/menu-i18n';
@@ -456,36 +456,45 @@ function splitChildren(node: PersonalPermissionMenuNode): {
             </span>
           </VbenCheckbox>
 
-          <span
+          <Tooltip
             v-if="
               mode === 'grant' &&
               isConcreteNode(topNode) &&
               roleSet.has(topNode.id)
             "
-            class="perm-badge perm-badge--role"
+            :title="$t('permission.personalPermission.roleOwnedTag')"
           >
-            {{ $t('permission.personalPermission.roleOwnedTag') }}
-          </span>
-          <span
+            <IconifyIcon
+              class="perm-status-icon perm-status-icon--role"
+              icon="lucide:shield-check"
+            />
+          </Tooltip>
+          <Tooltip
             v-else-if="
               mode === 'grant' &&
               isConcreteNode(topNode) &&
               selectedSet.has(topNode.id)
             "
-            class="perm-badge perm-badge--grant"
+            :title="$t('permission.personalPermission.grantedTag')"
           >
-            {{ $t('permission.personalPermission.grantedTag') }}
-          </span>
-          <span
+            <IconifyIcon
+              class="perm-status-icon perm-status-icon--grant"
+              icon="lucide:circle-plus"
+            />
+          </Tooltip>
+          <Tooltip
             v-else-if="
               mode === 'deny' &&
               isConcreteNode(topNode) &&
               selectedSet.has(topNode.id)
             "
-            class="perm-badge perm-badge--deny"
+            :title="$t('permission.personalPermission.deniedTag')"
           >
-            {{ $t('permission.personalPermission.deniedTag') }}
-          </span>
+            <IconifyIcon
+              class="perm-status-icon perm-status-icon--deny"
+              icon="lucide:circle-minus"
+            />
+          </Tooltip>
         </div>
 
         <!-- 子级内容 -->
@@ -520,12 +529,15 @@ function splitChildren(node: PersonalPermissionMenuNode): {
                   {{ resolveNodeTitle(btn) }}
                 </span>
               </VbenCheckbox>
-              <span
+              <Tooltip
                 v-if="mode === 'grant' && roleSet.has(btn.id)"
-                class="perm-badge perm-badge--role"
+                :title="$t('permission.personalPermission.roleOwnedTag')"
               >
-                {{ $t('permission.personalPermission.roleOwnedTag') }}
-              </span>
+                <IconifyIcon
+                  class="perm-status-icon perm-status-icon--role"
+                  icon="lucide:shield-check"
+                />
+              </Tooltip>
             </div>
           </div>
 
@@ -570,36 +582,45 @@ function splitChildren(node: PersonalPermissionMenuNode): {
                 </span>
               </VbenCheckbox>
 
-              <span
+              <Tooltip
                 v-if="
                   mode === 'grant' &&
                   isConcreteNode(menuNode) &&
                   roleSet.has(menuNode.id)
                 "
-                class="perm-badge perm-badge--role"
+                :title="$t('permission.personalPermission.roleOwnedTag')"
               >
-                {{ $t('permission.personalPermission.roleOwnedTag') }}
-              </span>
-              <span
+                <IconifyIcon
+                  class="perm-status-icon perm-status-icon--role"
+                  icon="lucide:shield-check"
+                />
+              </Tooltip>
+              <Tooltip
                 v-else-if="
                   mode === 'grant' &&
                   isConcreteNode(menuNode) &&
                   selectedSet.has(menuNode.id)
                 "
-                class="perm-badge perm-badge--grant"
+                :title="$t('permission.personalPermission.grantedTag')"
               >
-                {{ $t('permission.personalPermission.grantedTag') }}
-              </span>
-              <span
+                <IconifyIcon
+                  class="perm-status-icon perm-status-icon--grant"
+                  icon="lucide:circle-plus"
+                />
+              </Tooltip>
+              <Tooltip
                 v-else-if="
                   mode === 'deny' &&
                   isConcreteNode(menuNode) &&
                   selectedSet.has(menuNode.id)
                 "
-                class="perm-badge perm-badge--deny"
+                :title="$t('permission.personalPermission.deniedTag')"
               >
-                {{ $t('permission.personalPermission.deniedTag') }}
-              </span>
+                <IconifyIcon
+                  class="perm-status-icon perm-status-icon--deny"
+                  icon="lucide:circle-minus"
+                />
+              </Tooltip>
             </div>
 
             <!-- 三级：按钮权限（每行 4 列，移动端 3 列，对齐角色权限树） -->
@@ -632,12 +653,15 @@ function splitChildren(node: PersonalPermissionMenuNode): {
                     {{ resolveNodeTitle(btn) }}
                   </span>
                 </VbenCheckbox>
-                <span
+                <Tooltip
                   v-if="mode === 'grant' && roleSet.has(btn.id)"
-                  class="perm-badge perm-badge--role"
+                  :title="$t('permission.personalPermission.roleOwnedTag')"
                 >
-                  {{ $t('permission.personalPermission.roleOwnedTag') }}
-                </span>
+                  <IconifyIcon
+                    class="perm-status-icon perm-status-icon--role"
+                    icon="lucide:shield-check"
+                  />
+                </Tooltip>
               </div>
             </div>
 
@@ -682,36 +706,45 @@ function splitChildren(node: PersonalPermissionMenuNode): {
                   </span>
                 </VbenCheckbox>
 
-                <span
+                <Tooltip
                   v-if="
                     mode === 'grant' &&
                     isConcreteNode(deepNode) &&
                     roleSet.has(deepNode.id)
                   "
-                  class="perm-badge perm-badge--role"
+                  :title="$t('permission.personalPermission.roleOwnedTag')"
                 >
-                  {{ $t('permission.personalPermission.roleOwnedTag') }}
-                </span>
-                <span
+                  <IconifyIcon
+                    class="perm-status-icon perm-status-icon--role"
+                    icon="lucide:shield-check"
+                  />
+                </Tooltip>
+                <Tooltip
                   v-else-if="
                     mode === 'grant' &&
                     isConcreteNode(deepNode) &&
                     selectedSet.has(deepNode.id)
                   "
-                  class="perm-badge perm-badge--grant"
+                  :title="$t('permission.personalPermission.grantedTag')"
                 >
-                  {{ $t('permission.personalPermission.grantedTag') }}
-                </span>
-                <span
+                  <IconifyIcon
+                    class="perm-status-icon perm-status-icon--grant"
+                    icon="lucide:circle-plus"
+                  />
+                </Tooltip>
+                <Tooltip
                   v-else-if="
                     mode === 'deny' &&
                     isConcreteNode(deepNode) &&
                     selectedSet.has(deepNode.id)
                   "
-                  class="perm-badge perm-badge--deny"
+                  :title="$t('permission.personalPermission.deniedTag')"
                 >
-                  {{ $t('permission.personalPermission.deniedTag') }}
-                </span>
+                  <IconifyIcon
+                    class="perm-status-icon perm-status-icon--deny"
+                    icon="lucide:circle-minus"
+                  />
+                </Tooltip>
               </div>
 
               <div
@@ -743,12 +776,15 @@ function splitChildren(node: PersonalPermissionMenuNode): {
                       {{ resolveNodeTitle(deepBtn) }}
                     </span>
                   </VbenCheckbox>
-                  <span
+                  <Tooltip
                     v-if="mode === 'grant' && roleSet.has(deepBtn.id)"
-                    class="perm-badge perm-badge--role"
+                    :title="$t('permission.personalPermission.roleOwnedTag')"
                   >
-                    {{ $t('permission.personalPermission.roleOwnedTag') }}
-                  </span>
+                    <IconifyIcon
+                      class="perm-status-icon perm-status-icon--role"
+                      icon="lucide:shield-check"
+                    />
+                  </Tooltip>
                 </div>
               </div>
             </template>
@@ -891,7 +927,7 @@ function splitChildren(node: PersonalPermissionMenuNode): {
 
 /* 追加 / 收回状态文案 */
 .perm-label--granted {
-  font-weight: 500;
+  font-weight: 400;
   color: hsl(var(--warning, 38 92% 50%));
 }
 
@@ -900,33 +936,23 @@ function splitChildren(node: PersonalPermissionMenuNode): {
   text-decoration: line-through;
 }
 
-/* 轻量行内状态徽标 */
-.perm-badge {
-  display: inline-flex;
+/* 轻量行内状态图标（悬停显示对应含义） */
+.perm-status-icon {
   flex-shrink: 0;
-  align-items: center;
-  border-radius: 0.25rem;
-  padding: 0 0.375rem;
-  font-size: 0.6875rem;
-  line-height: 1.125rem;
-  border: 1px solid transparent;
+  width: 0.875rem;
+  height: 0.875rem;
+  cursor: help;
 }
 
-.perm-badge--role {
-  background: hsl(var(--muted) / 0.7);
-  border-color: hsl(var(--border) / 0.8);
-  color: hsl(var(--muted-foreground));
+.perm-status-icon--role {
+  color: hsl(var(--muted-foreground) / 0.8);
 }
 
-.perm-badge--grant {
-  background: rgb(245 158 11 / 12%);
-  border-color: rgb(245 158 11 / 28%);
+.perm-status-icon--grant {
   color: rgb(217 119 6);
 }
 
-.perm-badge--deny {
-  background: hsl(var(--destructive) / 10%);
-  border-color: hsl(var(--destructive) / 25%);
+.perm-status-icon--deny {
   color: hsl(var(--destructive));
 }
 
