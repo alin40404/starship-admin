@@ -28,6 +28,7 @@ import {
 } from 'ant-design-vue';
 
 import {
+  fetchInstallDatabaseDefaults,
   fetchInstallRequirements,
   fetchInstallStatus,
   runInstall,
@@ -53,6 +54,7 @@ const adminCredentials = reactive({
   email: 'admin@starship.org',
 });
 const dbFormRef = ref<FormInstance>();
+const passwordConfigured = ref(false);
 const adminFormRef = ref<FormInstance>();
 const installPercent = ref(0);
 const installProgressKey = ref('');
@@ -300,12 +302,32 @@ async function bootstrapInstallPage() {
       return;
     }
     await loadRequirements();
+    await loadDatabaseDefaults();
   } catch {
     // status 失败时仍尝试拉 requirements，由接口错误提示
     webInstallAllowed.value = true;
     await loadRequirements();
+    await loadDatabaseDefaults();
   } finally {
     bootstrapping.value = false;
+  }
+}
+
+async function loadDatabaseDefaults() {
+  try {
+    const defaults = await fetchInstallDatabaseDefaults();
+    const connection = defaults.connection || dbForm.connection;
+    dbForm.connection = connection;
+    dbForm.host = defaults.host || dbForm.host;
+    dbForm.port = defaults.port || dbForm.port;
+    dbForm.database = defaults.database || dbForm.database;
+    dbForm.username = defaults.username || dbForm.username;
+    dbForm.prefix = defaults.prefix ?? dbForm.prefix;
+    dbForm.app_url = defaults.app_url || dbForm.app_url;
+    dbForm.cors_allowed_origins = defaults.cors_allowed_origins || '';
+    passwordConfigured.value = defaults.password_configured === true;
+  } catch {
+    passwordConfigured.value = false;
   }
 }
 
@@ -341,6 +363,8 @@ async function onSaveDatabase() {
       payload.database = dbForm.database.trim();
       payload.username = dbForm.username.trim();
       payload.password = dbForm.password;
+      payload.password_keep =
+        passwordConfigured.value && dbForm.password === '';
     }
 
     await saveInstallDatabase(payload);
@@ -401,14 +425,14 @@ function onConnectionChange(value: InstallApi.DatabaseParams['connection']) {
   if (value === 'sqlite') {
     dbForm.database = 'database/database.sqlite';
   } else if (value === 'pgsql') {
-    dbForm.port = '5432';
+    dbForm.port = dbForm.port === '3306' ? '5432' : dbForm.port || '5432';
     if (dbForm.database === 'database/database.sqlite') {
-      dbForm.database = 'starship_admin';
+      dbForm.database = '';
     }
   } else {
-    dbForm.port = '3306';
+    dbForm.port = dbForm.port === '5432' ? '3306' : dbForm.port || '3306';
     if (dbForm.database === 'database/database.sqlite') {
-      dbForm.database = 'starship_admin';
+      dbForm.database = '';
     }
   }
   void dbFormRef.value?.clearValidate();
@@ -782,7 +806,14 @@ onMounted(() => {
                 <Input v-model:value="dbForm.username" />
               </FormItem>
               <FormItem :label="$t('install.database.password')">
-                <InputPassword v-model:value="dbForm.password" />
+                <InputPassword
+                  v-model:value="dbForm.password"
+                  :placeholder="
+                    passwordConfigured
+                      ? $t('install.database.passwordKeep')
+                      : undefined
+                  "
+                />
               </FormItem>
             </template>
 

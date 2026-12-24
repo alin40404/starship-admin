@@ -24,6 +24,7 @@ API（均在 `admin-api` 前缀下）：
 |------|------|------|
 | GET | `/install/status` | 是否已安装、`web_install_allowed`、`runtime`（始终可访问） |
 | GET | `/install/requirements` | 环境检测（`cli-server` 下拒绝） |
+| GET | `/install/database` | 读取当前 `.env` 中的数据库和站点配置，供向导预填；不返回数据库密码 |
 | POST | `/install/database` | 保存并测试数据库配置（`cli-server` 下拒绝） |
 | POST | `/install/run` | 分步执行安装并写锁（`cli-server` 下拒绝） |
 

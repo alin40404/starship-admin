@@ -47,6 +47,7 @@
     "sqlitePath": "SQLite file path",
     "username": "Username",
     "password": "Password",
+    "passwordKeep": "Already set; leave blank to keep the current password",
     "prefix": "Table prefix",
     "appUrl": "App URL",
     "cors": "CORS origins (optional, comma-separated)",

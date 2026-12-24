@@ -47,6 +47,7 @@
     "sqlitePath": "SQLite 文件路径",
     "username": "用户名",
     "password": "密码",
+    "passwordKeep": "已配置，留空则沿用当前环境密码",
     "prefix": "表前缀",
     "appUrl": "站点 URL",
     "cors": "前端跨域 Origin（可选，逗号分隔）",

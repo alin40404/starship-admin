@@ -85,6 +85,9 @@ class InstallApiTest extends TestCase
         $this->getJson('/admin-api/install/requirements')
             ->assertStatus(403);
 
+        $this->getJson('/admin-api/install/database')
+            ->assertStatus(403);
+
         $this->postJson('/admin-api/install/database', [
             'connection' => 'sqlite',
             'database' => ':memory:',
@@ -98,6 +101,46 @@ class InstallApiTest extends TestCase
             'password' => 'secret123',
             'email' => 'admin@starship.org',
         ])->assertStatus(403);
+    }
+
+    public function test_database_defaults_come_from_environment(): void
+    {
+        $this->setInstallEnv([
+            'DB_CONNECTION' => 'mysql',
+            'DB_HOST' => '127.0.0.1',
+            'DB_PORT' => '3306',
+            'DB_DATABASE' => 'starship_admin',
+            'DB_USERNAME' => 'root',
+            'DB_PASSWORD' => 'secret',
+            'DB_PREFIX' => 'sa_',
+            'APP_URL' => 'http://starship-admin.example.test',
+            'CORS_ALLOWED_ORIGINS' => 'http://admin.example.test',
+        ]);
+
+        $response = $this->getJson('/admin-api/install/database');
+
+        $response->assertOk()
+            ->assertJsonPath('code', 0)
+            ->assertJsonPath('data.connection', 'mysql')
+            ->assertJsonPath('data.database', 'starship_admin')
+            ->assertJsonPath('data.username', 'root')
+            ->assertJsonPath('data.password_configured', true)
+            ->assertJsonPath('data.prefix', 'sa_')
+            ->assertJsonPath('data.app_url', 'http://starship-admin.example.test')
+            ->assertJsonPath('data.cors_allowed_origins', 'http://admin.example.test')
+            ->assertJsonMissingPath('data.password');
+    }
+
+    /**
+     * @param  array<string, string>  $values
+     */
+    private function setInstallEnv(array $values): void
+    {
+        foreach ($values as $key => $value) {
+            putenv($key.'='.$value);
+            $_ENV[$key] = $value;
+            $_SERVER[$key] = $value;
+        }
     }
 
     public function test_database_requires_core_fields(): void

@@ -46,9 +46,22 @@ export namespace InstallApi {
     database?: string;
     username?: string;
     password?: string;
+    password_keep?: boolean;
     prefix?: string;
     app_url?: string;
     cors_allowed_origins?: string;
+  }
+
+  export interface DatabaseDefaults {
+    connection: 'mysql' | 'pgsql' | 'sqlite';
+    host: string;
+    port: string;
+    database: string;
+    username: string;
+    password_configured: boolean;
+    prefix: string;
+    app_url: string;
+    cors_allowed_origins: string;
   }
 
   export type InstallStep = 'prepare' | 'migrate' | 'seed' | 'finalize';
@@ -76,6 +89,10 @@ export function fetchInstallStatus() {
 
 export function fetchInstallRequirements() {
   return baseRequestClient.get<InstallApi.Requirements>('/install/requirements');
+}
+
+export function fetchInstallDatabaseDefaults() {
+  return baseRequestClient.get<InstallApi.DatabaseDefaults>('/install/database');
 }
 
 export function saveInstallDatabase(data: InstallApi.DatabaseParams) {

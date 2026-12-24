@@ -9,6 +9,7 @@ Route::middleware('api')->prefix('admin-api/install')->group(function () {
 
     Route::middleware(EnsureNotInstalled::class)->group(function () {
         Route::get('requirements', [InstallController::class, 'requirements']);
+        Route::get('database', [InstallController::class, 'databaseDefaults']);
         Route::post('database', [InstallController::class, 'database']);
         Route::post('run', [InstallController::class, 'run']);
     });

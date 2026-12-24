@@ -30,6 +30,17 @@ class InstallController extends Controller
         }
     }
 
+    public function databaseDefaults(InstallService $install): JsonResponse
+    {
+        try {
+            $install->assertWebInstallAllowed();
+
+            return ApiResponse::success($install->databaseDefaults());
+        } catch (RuntimeException $exception) {
+            return ApiResponse::error($exception->getMessage(), 403);
+        }
+    }
+
     public function database(Request $request, InstallService $install): JsonResponse
     {
         try {
@@ -48,6 +59,7 @@ class InstallController extends Controller
             'database' => ['required', 'string', 'max:255'],
             'username' => [$serverRequired ? 'required' : 'nullable', 'string', 'max:255'],
             'password' => ['nullable', 'string', 'max:255'],
+            'password_keep' => ['nullable', 'boolean'],
             'prefix' => ['nullable', 'string', 'max:32'],
             'app_url' => ['required', 'string', 'url', 'max:255'],
             'cors_allowed_origins' => ['nullable', 'string', 'max:2000'],
