@@ -36,6 +36,18 @@ const detail = ref<PersonalPermissionDetail | null>(null);
 const grantMenuIds = ref<number[]>([]);
 const denyMenuIds = ref<number[]>([]);
 
+const currentMenuIds = computed<number[]>({
+  get: () =>
+    activeTab.value === 'grant' ? grantMenuIds.value : denyMenuIds.value,
+  set: (val) => {
+    if (activeTab.value === 'grant') {
+      grantMenuIds.value = val;
+    } else {
+      denyMenuIds.value = val;
+    }
+  },
+});
+
 const canConfig = computed(() =>
   hasAccessByCodes([PERSONAL_PERMISSION_PERMISSIONS.CONFIG]),
 );
@@ -207,79 +219,82 @@ const [Drawer, drawerApi] = useVbenDrawer({
           </div>
         </div>
 
-        <!-- 个人追加 / 个人收回双 Tab -->
-        <Tabs v-model:active-key="activeTab" class="personal-perm-tabs">
-          <template #rightExtra>
-            <div class="flex items-center gap-1.5">
-              <Tag class="m-0" color="warning">
-                {{
-                  $t('permission.personalPermission.grantCountBadge', [
-                    grantMenuIds.length,
-                  ])
-                }}
-              </Tag>
-              <Tag class="m-0" color="error">
-                {{
-                  $t('permission.personalPermission.denyCountBadge', [
-                    denyMenuIds.length,
-                  ])
-                }}
-              </Tag>
-            </div>
-          </template>
+        <!-- 个人追加 / 个人收回（顶部 Tab + 提示 + 权限树工具栏随滚动吸顶） -->
+        <PermissionTree
+          v-model="currentMenuIds"
+          :disabled="!canConfig"
+          :mode="activeTab"
+          :nodes="detail?.menu_tree ?? []"
+          :role-menu-ids="detail?.role_menu_ids ?? []"
+        >
+          <template #sticky-top>
+            <Tabs v-model:active-key="activeTab" class="personal-perm-tabs">
+              <template #rightExtra>
+                <div class="flex items-center gap-1.5">
+                  <Tag class="m-0" color="warning">
+                    {{
+                      $t('permission.personalPermission.grantCountBadge', [
+                        grantMenuIds.length,
+                      ])
+                    }}
+                  </Tag>
+                  <Tag class="m-0" color="error">
+                    {{
+                      $t('permission.personalPermission.denyCountBadge', [
+                        denyMenuIds.length,
+                      ])
+                    }}
+                  </Tag>
+                </div>
+              </template>
 
-          <TabPane key="grant">
-            <template #tab>
-              <span class="inline-flex items-center gap-1.5">
-                <span>{{ $t('permission.personalPermission.tabGrant') }}</span>
-                <span
-                  v-if="grantMenuIds.length > 0"
-                  class="rounded bg-amber-500/15 px-1.5 text-[11px] font-medium leading-4 text-amber-600 dark:text-amber-400"
-                >
-                  +{{ grantMenuIds.length }}
-                </span>
-              </span>
-            </template>
+              <TabPane key="grant">
+                <template #tab>
+                  <span class="inline-flex items-center gap-1.5">
+                    <span>{{
+                      $t('permission.personalPermission.tabGrant')
+                    }}</span>
+                    <span
+                      v-if="grantMenuIds.length > 0"
+                      class="rounded bg-amber-500/15 px-1.5 text-[11px] font-medium leading-4 text-amber-600 dark:text-amber-400"
+                    >
+                      +{{ grantMenuIds.length }}
+                    </span>
+                  </span>
+                </template>
+              </TabPane>
+
+              <TabPane key="deny">
+                <template #tab>
+                  <span class="inline-flex items-center gap-1.5">
+                    <span>{{
+                      $t('permission.personalPermission.tabDeny')
+                    }}</span>
+                    <span
+                      v-if="denyMenuIds.length > 0"
+                      class="bg-destructive/15 text-destructive rounded px-1.5 text-[11px] font-medium leading-4"
+                    >
+                      -{{ denyMenuIds.length }}
+                    </span>
+                  </span>
+                </template>
+              </TabPane>
+            </Tabs>
+
             <p
+              v-if="activeTab === 'grant'"
               class="text-foreground/70 mb-2.5 rounded-r border-l-2 border-amber-500/60 bg-amber-500/[0.05] px-2.5 py-1.5 text-xs leading-relaxed"
             >
               {{ $t('permission.personalPermission.grantHint') }}
             </p>
-            <PermissionTree
-              v-model="grantMenuIds"
-              :disabled="!canConfig"
-              mode="grant"
-              :nodes="detail?.menu_tree ?? []"
-              :role-menu-ids="detail?.role_menu_ids ?? []"
-            />
-          </TabPane>
-
-          <TabPane key="deny">
-            <template #tab>
-              <span class="inline-flex items-center gap-1.5">
-                <span>{{ $t('permission.personalPermission.tabDeny') }}</span>
-                <span
-                  v-if="denyMenuIds.length > 0"
-                  class="bg-destructive/15 text-destructive rounded px-1.5 text-[11px] font-medium leading-4"
-                >
-                  -{{ denyMenuIds.length }}
-                </span>
-              </span>
-            </template>
             <p
+              v-else
               class="border-destructive/50 bg-destructive/[0.05] text-foreground/70 mb-2.5 rounded-r border-l-2 px-2.5 py-1.5 text-xs leading-relaxed"
             >
               {{ $t('permission.personalPermission.denyHint') }}
             </p>
-            <PermissionTree
-              v-model="denyMenuIds"
-              :disabled="!canConfig"
-              mode="deny"
-              :nodes="detail?.menu_tree ?? []"
-              :role-menu-ids="detail?.role_menu_ids ?? []"
-            />
-          </TabPane>
-        </Tabs>
+          </template>
+        </PermissionTree>
       </div>
     </Spin>
   </Drawer>
@@ -288,5 +303,9 @@ const [Drawer, drawerApi] = useVbenDrawer({
 <style scoped>
 .personal-perm-tabs :deep(.ant-tabs-nav) {
   margin-bottom: 0.75rem;
+}
+
+.personal-perm-tabs :deep(.ant-tabs-content-holder) {
+  display: none;
 }
 </style>

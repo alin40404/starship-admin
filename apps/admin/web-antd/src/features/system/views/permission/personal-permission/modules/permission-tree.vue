@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { PersonalPermissionMenuNode } from '#/features/system/api/personal-permission';
 
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import { VbenCheckbox } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/icons';
@@ -350,6 +350,13 @@ function onToggleNode(node: PersonalPermissionMenuNode, nextChecked: boolean) {
   emitIds(next);
 }
 
+watch(
+  () => props.mode,
+  () => {
+    searchText.value = '';
+  },
+);
+
 /** 拆分子节点为「按钮列表」和「下级菜单/目录」以便分层排版 */
 function splitChildren(node: PersonalPermissionMenuNode): {
   buttons: PersonalPermissionMenuNode[];
@@ -371,50 +378,57 @@ function splitChildren(node: PersonalPermissionMenuNode): {
 <template>
   <div
     :class="[
-      'personal-perm-tree border-border bg-background w-full overflow-hidden rounded border select-none',
+      'personal-perm-tree w-full select-none',
       { 'personal-perm-tree--readonly': disabled },
     ]"
   >
-    <!-- 顶部全选与筛选工具行（对齐角色权限树顶部行） -->
-    <div
-      class="perm-toolbar border-border/70 flex items-center justify-between gap-3 border-b"
-    >
-      <div class="perm-check-all shrink-0">
-        <VbenCheckbox
-          :disabled="checkAllState.disabled"
-          :indeterminate="checkAllState.indeterminate"
-          :model-value="checkAllState.checked || checkAllState.indeterminate"
-          @update:model-value="onToggleCheckAll(!checkAllState.checked)"
-        >
-          <span
-            class="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium leading-5 text-foreground"
-          >
-            <IconifyIcon
-              class="text-primary size-4 shrink-0"
-              :icon="ROLE_PERMISSION_CHECK_ALL_ICON"
-            />
-            <span>
-              {{
-                mode === 'grant'
-                  ? $t('permission.personalPermission.checkAllGrant')
-                  : $t('permission.personalPermission.checkAllKeep')
-              }}
-            </span>
-          </span>
-        </VbenCheckbox>
-      </div>
+    <!-- 滚动吸顶区：外部 Tabs/提示 + 顶部全选与筛选工具行 -->
+    <div class="perm-sticky-header bg-background">
+      <slot name="sticky-top" />
 
-      <div class="perm-search-wrap shrink-0">
-        <Input
-          v-model:value="searchText"
-          allow-clear
-          size="small"
-          :placeholder="$t('permission.personalPermission.searchMenuPlaceholder')"
-        />
+      <div
+        class="perm-toolbar border-border bg-background flex items-center justify-between gap-3 rounded-t border"
+      >
+        <div class="perm-check-all shrink-0">
+          <VbenCheckbox
+            :disabled="checkAllState.disabled"
+            :indeterminate="checkAllState.indeterminate"
+            :model-value="checkAllState.checked || checkAllState.indeterminate"
+            @update:model-value="onToggleCheckAll(!checkAllState.checked)"
+          >
+            <span
+              class="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium leading-5 text-foreground"
+            >
+              <IconifyIcon
+                class="text-primary size-4 shrink-0"
+                :icon="ROLE_PERMISSION_CHECK_ALL_ICON"
+              />
+              <span>
+                {{
+                  mode === 'grant'
+                    ? $t('permission.personalPermission.checkAllGrant')
+                    : $t('permission.personalPermission.checkAllKeep')
+                }}
+              </span>
+            </span>
+          </VbenCheckbox>
+        </div>
+
+        <div class="perm-search-wrap shrink-0">
+          <Input
+            v-model:value="searchText"
+            allow-clear
+            size="small"
+            :placeholder="$t('permission.personalPermission.searchMenuPlaceholder')"
+          />
+        </div>
       </div>
     </div>
 
-    <div v-if="filteredNodes.length === 0" class="py-8">
+    <div
+      v-if="filteredNodes.length === 0"
+      class="border-border bg-background rounded-b border border-t-0 py-8"
+    >
       <Empty
         :description="
           mode === 'grant'
@@ -425,7 +439,10 @@ function splitChildren(node: PersonalPermissionMenuNode): {
     </div>
 
     <!-- 权限树主体：完全对齐角色权限树（默认全展开、VbenCheckbox、checkbox 首列对齐、三级层次） -->
-    <div v-else class="pb-2">
+    <div
+      v-else
+      class="border-border bg-background rounded-b border border-t-0 pb-2"
+    >
       <div
         v-for="topNode in filteredNodes"
         :key="topNode.id"
@@ -824,6 +841,15 @@ function splitChildren(node: PersonalPermissionMenuNode): {
   background: hsl(var(--muted));
   color: hsl(var(--muted-foreground));
   opacity: 0.9;
+}
+
+.perm-sticky-header {
+  position: sticky;
+  top: -1rem;
+  z-index: 20;
+  margin-inline: -1rem;
+  padding-inline: 1rem;
+  padding-top: 0.25rem;
 }
 
 .perm-toolbar {
