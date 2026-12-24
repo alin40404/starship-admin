@@ -1,63 +1,70 @@
 /**
- * 全局表单控件：只读 / 禁用态样式。
- * 虚线边框 + 浅底，文字对比可读；只读可聚焦选中复制。
+ * 全局表单控件：只读 / 禁用态。
+ * 保持白底，用虚线边框区分状态；悬停和聚焦不再变成可编辑的主色边框。
+ * 带前后缀的输入框不给内部 input 再画一层边框。
  */
 
 :root {
-  --admin-form-locked-bg: hsl(var(--muted) / 0.55);
-  --admin-form-locked-border: hsl(var(--border));
+  --admin-form-locked-bg: hsl(var(--background));
+  --admin-form-readonly-border: hsl(var(--foreground) / 0.34);
   --admin-form-readonly-text: hsl(var(--foreground) / 0.78);
-  --admin-form-disabled-text: hsl(var(--foreground) / 0.65);
+  --admin-form-disabled-border: hsl(var(--foreground) / 0.36);
+  --admin-form-disabled-text: hsl(var(--foreground) / 0.42);
 }
 
-/* ---------- 只读 ---------- */
+/* ---------- 只读：外层 ---------- */
 
-.ant-input[readonly]:not(:disabled),
+.ant-input[readonly]:not(:disabled):not(.ant-input-affix-wrapper .ant-input),
 textarea.ant-input[readonly]:not(:disabled),
-.ant-input-number-readonly .ant-input-number-input[readonly],
 .ant-input-affix-wrapper-readonly:not(.ant-input-affix-wrapper-disabled),
+.ant-input-number-readonly,
 .ant-picker-readonly:not(.ant-picker-disabled) {
-  border-color: var(--admin-form-locked-border);
+  border-color: var(--admin-form-readonly-border);
   border-style: dashed;
   background-color: var(--admin-form-locked-bg);
   color: var(--admin-form-readonly-text);
   cursor: default;
   opacity: 1;
-  box-shadow: inset 0 1px 2px hsl(var(--foreground) / 0.04);
+  box-shadow: none;
 }
 
 .ant-input-affix-wrapper-readonly:not(.ant-input-affix-wrapper-disabled) .ant-input,
+.ant-input-number-readonly .ant-input-number-input,
 .ant-picker-readonly:not(.ant-picker-disabled) input {
+  border: 0;
   background: transparent;
   color: var(--admin-form-readonly-text);
+  box-shadow: none;
   cursor: default;
 }
 
-.ant-input[readonly]:not(:disabled):focus,
 .ant-input[readonly]:not(:disabled):hover,
-textarea.ant-input[readonly]:not(:disabled):focus,
+.ant-input[readonly]:not(:disabled):focus,
 textarea.ant-input[readonly]:not(:disabled):hover,
-.ant-input-affix-wrapper-readonly:not(.ant-input-affix-wrapper-disabled):focus,
+textarea.ant-input[readonly]:not(:disabled):focus,
 .ant-input-affix-wrapper-readonly:not(.ant-input-affix-wrapper-disabled):hover,
+.ant-input-affix-wrapper-readonly:not(.ant-input-affix-wrapper-disabled):focus,
+.ant-input-affix-wrapper-readonly:not(.ant-input-affix-wrapper-disabled):focus-within,
+.ant-input-number-readonly:hover,
+.ant-input-number-readonly.ant-input-number-focused,
 .ant-picker-readonly:not(.ant-picker-disabled):hover,
 .ant-picker-readonly:not(.ant-picker-disabled).ant-picker-focused {
-  border-color: var(--admin-form-locked-border);
+  border-color: var(--admin-form-readonly-border);
+  border-style: dashed;
   background-color: var(--admin-form-locked-bg);
-  box-shadow: inset 0 1px 2px hsl(var(--foreground) / 0.06);
+  box-shadow: none;
 }
 
-/* ---------- 禁用 ---------- */
+/* ---------- 禁用：外层 ---------- */
 
-.ant-input:disabled,
+.ant-input:disabled:not(.ant-input-affix-wrapper .ant-input),
 textarea.ant-input:disabled,
-.ant-input.ant-input-disabled,
 .ant-input-affix-wrapper-disabled,
 .ant-input-number-disabled,
-.ant-input-number-disabled .ant-input-number-input,
 .ant-select-disabled .ant-select-selector,
 .ant-picker-disabled,
 .ant-mentions-disabled {
-  border-color: var(--admin-form-locked-border) !important;
+  border-color: var(--admin-form-disabled-border) !important;
   border-style: dashed !important;
   background-color: var(--admin-form-locked-bg) !important;
   color: var(--admin-form-disabled-text) !important;
@@ -66,11 +73,31 @@ textarea.ant-input:disabled,
   box-shadow: none !important;
 }
 
+.ant-input-affix-wrapper-disabled:hover,
+.ant-input:disabled:hover,
+textarea.ant-input:disabled:hover,
+.ant-input-number-disabled:hover,
+.ant-select-disabled:hover .ant-select-selector,
+.ant-picker-disabled:hover {
+  border-color: var(--admin-form-disabled-border) !important;
+  border-style: dashed !important;
+}
+
 .ant-input-affix-wrapper-disabled .ant-input,
+.ant-input-number-disabled .ant-input-number-input,
 .ant-picker-disabled input {
+  border: 0 !important;
   background: transparent !important;
   color: var(--admin-form-disabled-text) !important;
+  box-shadow: none !important;
   cursor: not-allowed;
+}
+
+.ant-input:disabled::placeholder,
+textarea.ant-input:disabled::placeholder,
+.ant-input-number-disabled .ant-input-number-input::placeholder,
+.ant-picker-disabled input::placeholder {
+  color: var(--admin-form-disabled-text) !important;
 }
 
 .ant-select-disabled .ant-select-selection-item,

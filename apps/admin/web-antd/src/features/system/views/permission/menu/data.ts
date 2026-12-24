@@ -606,7 +606,10 @@ export function buildMenuFormSchema(params: {
           allowClear: true,
           class: 'w-full',
           disabled: values.badge_type !== 'normal',
-          placeholder: $t('ui.placeholder.input'),
+          placeholder:
+            values.badge_type === 'normal'
+              ? $t('ui.placeholder.input')
+              : $t('permission.menu.badgeNeedText'),
         };
       },
       dependencies: {
