@@ -4,6 +4,7 @@ namespace Modules\System\Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use Modules\System\App\Models\Setting;
+use Modules\System\App\Support\SiteConfig;
 
 class ConfigSeeder extends Seeder
 {
@@ -50,7 +51,7 @@ class ConfigSeeder extends Seeder
             [
                 'key' => 'site.version',
                 'name' => '版本号',
-                'value' => (string) config('system.version', '1.2.12'),
+                'value' => SiteConfig::baseVersion(),
                 'group_name' => 'basic',
                 'type' => 'string',
                 'sort' => 50,

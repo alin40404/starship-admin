@@ -26,9 +26,7 @@ final class SiteConfig
     /** 版本（配置文件 system.version） */
     public static function baseVersion(): string
     {
-        $version = trim((string) config('system.version', '1.2.12'));
-
-        return $version !== '' ? $version : '1.2.12';
+        return trim((string) config('system.version', ''));
     }
 
     /**
