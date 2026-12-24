@@ -4,6 +4,7 @@ namespace Modules\System\App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Laravel\Sanctum\HasApiTokens;
@@ -87,5 +88,10 @@ class Admin extends Authenticatable
             'admin_id',
             'user_group_id',
         );
+    }
+
+    public function personalMenus(): HasMany
+    {
+        return $this->hasMany(AdminMenu::class, 'admin_id');
     }
 }

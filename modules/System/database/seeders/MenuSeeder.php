@@ -13,6 +13,7 @@ use Modules\System\App\Support\DepartmentPermissions;
 use Modules\System\App\Support\DictPermissions;
 use Modules\System\App\Support\MenuPermissions;
 use Modules\System\App\Support\ModulePermissions;
+use Modules\System\App\Support\PersonalPermissionPermissions;
 use Modules\System\App\Support\PluginPermissions;
 use Modules\System\App\Support\PostPermissions;
 use Modules\System\App\Support\RolePermissions;
@@ -37,6 +38,7 @@ class MenuSeeder extends Seeder
         if ($this->systemMenuTreeSeeded()) {
             $this->ensureThemeMgmtMenu();
             $this->ensureThemeButtonPermissions();
+            $this->ensurePersonalPermissionMenu();
 
             return;
         }
@@ -171,6 +173,36 @@ class MenuSeeder extends Seeder
         foreach (AdminPermissions::buttonDefinitions() as $btn) {
             Menu::query()->create([
                 'parent_id' => $adminMenu->id,
+                'type' => 3,
+                'name' => $btn['name'],
+                'title' => $btn['title'],
+                'path' => null,
+                'component' => null,
+                'permission' => $btn['permission'],
+                'icon' => null,
+                'sort' => $btn['sort'],
+                'other_settings' => $this->menuOther(0),
+                'status' => 1,
+            ]);
+        }
+
+        $personalPermMenu = Menu::query()->create([
+            'parent_id' => $access->id,
+            'type' => 2,
+            'name' => 'PersonalPermMgmt',
+            'title' => '个人权限',
+            'path' => '/permission/personal-permissions',
+            'component' => $this->defaultComponentForMenuPath('/permission/personal-permissions'),
+            'permission' => PersonalPermissionPermissions::MANAGE,
+            'icon' => 'ep:key',
+            'sort' => 104,
+            'other_settings' => $this->menuOther(1, 1),
+            'status' => 1,
+        ]);
+
+        foreach (PersonalPermissionPermissions::buttonDefinitions() as $btn) {
+            Menu::query()->create([
+                'parent_id' => $personalPermMenu->id,
                 'type' => 3,
                 'name' => $btn['name'],
                 'title' => $btn['title'],
@@ -697,6 +729,71 @@ class MenuSeeder extends Seeder
 
             $button = Menu::query()->create([
                 'parent_id' => $themeMenu->id,
+                'type' => 3,
+                'name' => $btn['name'],
+                'title' => $btn['title'],
+                'path' => null,
+                'component' => null,
+                'permission' => $btn['permission'],
+                'icon' => null,
+                'sort' => $btn['sort'],
+                'other_settings' => $this->menuOther(0),
+                'status' => 1,
+            ]);
+            $menuIds[] = (int) $button->id;
+        }
+
+        if ($menuIds === []) {
+            return;
+        }
+
+        $role = Role::query()->where('code', 'super_admin')->first();
+        if ($role !== null) {
+            $role->menus()->syncWithoutDetaching($menuIds);
+        }
+    }
+
+    /**
+     * 已有菜单库时补齐个人权限菜单与按钮权限（避免全量重种）。
+     */
+    protected function ensurePersonalPermissionMenu(): void
+    {
+        $menuIds = [];
+        $personalPermMenu = Menu::query()->where('path', '/permission/personal-permissions')->first();
+
+        if ($personalPermMenu === null) {
+            $access = Menu::query()->where('name', 'Access')->where('path', '/permission')->first();
+            if ($access === null) {
+                return;
+            }
+
+            $personalPermMenu = Menu::query()->create([
+                'parent_id' => $access->id,
+                'type' => 2,
+                'name' => 'PersonalPermMgmt',
+                'title' => '个人权限',
+                'path' => '/permission/personal-permissions',
+                'component' => $this->defaultComponentForMenuPath('/permission/personal-permissions'),
+                'permission' => PersonalPermissionPermissions::MANAGE,
+                'icon' => 'ep:key',
+                'sort' => 104,
+                'other_settings' => $this->menuOther(1, 1),
+                'status' => 1,
+            ]);
+            $menuIds[] = (int) $personalPermMenu->id;
+        }
+
+        foreach (PersonalPermissionPermissions::buttonDefinitions() as $btn) {
+            $existing = Menu::query()
+                ->where('parent_id', $personalPermMenu->id)
+                ->where('permission', $btn['permission'])
+                ->first();
+            if ($existing !== null) {
+                continue;
+            }
+
+            $button = Menu::query()->create([
+                'parent_id' => $personalPermMenu->id,
                 'type' => 3,
                 'name' => $btn['name'],
                 'title' => $btn['title'],

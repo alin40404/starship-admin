@@ -35,6 +35,7 @@ trait SeedsMenus
         $permission = [
             '/dashboard/inbox' => '/inbox/message/index',
             '/permission/admins' => '/permission/admin/index',
+            '/permission/personal-permissions' => '/permission/personal-permission/index',
             '/permission/roles' => '/permission/role/index',
             '/permission/menus' => '/permission/menu/index',
             '/org/departments' => '/org/department/index',

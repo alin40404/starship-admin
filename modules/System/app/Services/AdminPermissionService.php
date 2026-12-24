@@ -5,6 +5,7 @@ namespace Modules\System\App\Services;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Modules\System\App\Models\Admin;
+use Modules\System\App\Models\AdminMenu;
 use Modules\System\App\Models\ExceptionLog;
 use Modules\System\App\Models\Menu;
 
@@ -15,7 +16,66 @@ class AdminPermissionService
     ) {}
 
     /**
+     * 管理员仅由角色赋予的菜单 ID（不含个人追加与个人收回）。
+     *
+     * @return list<int>
+     */
+    public function roleMenuIds(Admin $admin): array
+    {
+        if ((int) $admin->is_super === 1) {
+            return Menu::query()
+                ->where('status', 1)
+                ->pluck('id')
+                ->map(static fn ($id): int => (int) $id)
+                ->values()
+                ->all();
+        }
+
+        $roles = $admin->roles()->get(['roles.id', 'roles.code']);
+        if ($roles->isEmpty()) {
+            return [];
+        }
+
+        if ($roles->contains(static fn ($role): bool => (string) $role->code === 'super_admin')) {
+            return Menu::query()
+                ->where('status', 1)
+                ->pluck('id')
+                ->map(static fn ($id): int => (int) $id)
+                ->values()
+                ->all();
+        }
+
+        $roleIds = $roles->pluck('id')->map(static fn ($id): int => (int) $id)->all();
+
+        return DB::table('role_menu')
+            ->whereIn('role_id', $roleIds)
+            ->pluck('menu_id')
+            ->map(static fn ($id): int => (int) $id)
+            ->filter(static fn (int $id): bool => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * 操作者自身可分配的菜单 ID 上限（禁止越权分配）。
+     *
+     * @return list<int>
+     */
+    public function assignableMenuIds(Admin $operator): array
+    {
+        return $this->accessibleMenus($operator)
+            ->pluck('id')
+            ->map(static fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
      * 当前管理员可访问的菜单行（含因子节点而补全的父级），status=1。
+     *
+     * 权限合并公式：(角色权限 ∪ 个人追加 grant) − 个人收回 deny
      */
     public function accessibleMenus(Admin $admin): Collection
     {
@@ -26,34 +86,137 @@ class AdminPermissionService
                 ->orderBy('id')
                 ->get();
         } else {
-            $roleIds = $admin->roles()->pluck(
-                $admin->roles()->getRelated()->getQualifiedKeyName(),
-            );
-            if ($roleIds->isEmpty()) {
-                return collect();
+            $roleMenuIds = $this->roleMenuIds($admin);
+            $grantIds = AdminMenu::menuIdsByAdmin((int) $admin->id, AdminMenu::MODE_GRANT);
+            $denyIds = AdminMenu::menuIdsByAdmin((int) $admin->id, AdminMenu::MODE_DENY);
+
+            if ($grantIds === [] && $denyIds === []) {
+                if ($roleMenuIds === []) {
+                    return collect();
+                }
+
+                $expanded = $this->expandMenuIdsWithAncestors(collect($roleMenuIds));
+
+                $menus = Menu::query()
+                    ->whereIn('id', $expanded)
+                    ->where('status', 1)
+                    ->orderBy('sort')
+                    ->orderBy('id')
+                    ->get();
+            } else {
+                $menus = $this->resolveMergedActiveMenus($roleMenuIds, $grantIds, $denyIds);
             }
-
-            $menuIds = collect(
-                DB::table('role_menu')
-                    ->whereIn('role_id', $roleIds)
-                    ->pluck('menu_id')
-            )->unique()->values();
-
-            if ($menuIds->isEmpty()) {
-                return collect();
-            }
-
-            $expanded = $this->expandMenuIdsWithAncestors($menuIds);
-
-            $menus = Menu::query()
-                ->whereIn('id', $expanded)
-                ->where('status', 1)
-                ->orderBy('sort')
-                ->orderBy('id')
-                ->get();
         }
 
         return $this->excludeDisabledModuleMenus($menus);
+    }
+
+    /**
+     * 按 (角色权限 ∪ grant) − deny 解析有效启用菜单集合，并自动补全祖先目录/菜单、裁剪空目录。
+     *
+     * @param  list<int>  $roleMenuIds
+     * @param  list<int>  $grantIds
+     * @param  list<int>  $denyIds
+     * @return Collection<int, Menu>
+     */
+    private function resolveMergedActiveMenus(array $roleMenuIds, array $grantIds, array $denyIds): Collection
+    {
+        $allActive = Menu::query()
+            ->where('status', 1)
+            ->orderBy('sort')
+            ->orderBy('id')
+            ->get();
+
+        if ($allActive->isEmpty()) {
+            return collect();
+        }
+
+        $activeById = [];
+        $childrenMap = [];
+        $parentMap = [];
+        foreach ($allActive as $menu) {
+            $id = (int) $menu->id;
+            $parentId = (int) $menu->parent_id;
+            $activeById[$id] = $menu;
+            $parentMap[$id] = $parentId;
+            if ($parentId > 0) {
+                $childrenMap[$parentId][] = $id;
+            }
+        }
+
+        $isConcrete = static function (int $id) use ($activeById, $childrenMap): bool {
+            if (! isset($activeById[$id])) {
+                return false;
+            }
+            if ((int) $activeById[$id]->type !== 1) {
+                return true;
+            }
+
+            return ! isset($childrenMap[$id]) || $childrenMap[$id] === [];
+        };
+
+        $roleConcrete = [];
+        foreach ($roleMenuIds as $id) {
+            if ($isConcrete($id)) {
+                $roleConcrete[$id] = true;
+            }
+        }
+
+        $grantConcrete = [];
+        foreach ($grantIds as $id) {
+            if ($isConcrete($id)) {
+                $grantConcrete[$id] = true;
+            }
+        }
+
+        // 收回非目录节点时，同步级联收回其下级子节点（如收回某菜单时同时收回其按钮权限）
+        $expandedDeny = [];
+        $denyStack = [];
+        foreach ($denyIds as $id) {
+            if (! isset($activeById[$id])) {
+                continue;
+            }
+            if ((int) $activeById[$id]->type === 1 && isset($childrenMap[$id]) && $childrenMap[$id] !== []) {
+                continue;
+            }
+            $expandedDeny[$id] = true;
+            $denyStack[] = $id;
+        }
+        while ($denyStack !== []) {
+            $current = (int) array_pop($denyStack);
+            foreach ($childrenMap[$current] ?? [] as $childId) {
+                if (! isset($expandedDeny[$childId])) {
+                    $expandedDeny[$childId] = true;
+                    $denyStack[] = $childId;
+                }
+            }
+        }
+
+        $effectiveConcrete = [];
+        foreach (array_keys($roleConcrete + $grantConcrete) as $id) {
+            if (! isset($expandedDeny[$id])) {
+                $effectiveConcrete[$id] = true;
+            }
+        }
+
+        if ($effectiveConcrete === []) {
+            return collect();
+        }
+
+        $expanded = $effectiveConcrete;
+        $stack = array_keys($effectiveConcrete);
+        while ($stack !== []) {
+            $id = (int) array_pop($stack);
+            $parentId = $parentMap[$id] ?? 0;
+            if ($parentId > 0 && isset($activeById[$parentId]) && ! isset($expanded[$parentId])) {
+                $expanded[$parentId] = true;
+                $stack[] = $parentId;
+            }
+        }
+
+        return $allActive
+            ->filter(static fn (Menu $menu): bool => isset($expanded[(int) $menu->id]))
+            ->values();
     }
 
     /**
