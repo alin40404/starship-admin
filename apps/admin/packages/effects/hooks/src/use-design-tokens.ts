@@ -26,6 +26,8 @@ export function useAntdDesignTokens() {
     colorTextBase: '',
     colorWarning: '',
     fontSize: 14,
+    // 主按钮底部投影默认 2px，改为 1px，减轻底部双层观感
+    controlOutlineWidth: 1,
     zIndexPopupBase: 2000, // 调整基础弹层层级，避免下拉等组件被弹窗或者最大化状态下的表格遮挡
   });
 
