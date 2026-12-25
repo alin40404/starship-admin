@@ -51,6 +51,42 @@ const delegatedProps = computed(() => {
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits);
 
+const TOP_LAYER_TARGET_SELECTOR =
+  '.ant-drawer-root, .ant-drawer-mask, .ant-drawer, .ant-modal-root, .ant-modal-wrap, .ant-modal-mask, .ant-modal, [data-dismissable-drawer], [data-dismissable-modal]';
+
+const TOP_LAYER_OPEN_SELECTOR =
+  '.ant-drawer-open, .ant-modal-wrap, [data-dismissable-drawer], [data-dismissable-modal], [role="dialog"][data-state="open"]';
+
+function isVisibleTopLayerElement(el: Element) {
+  if (el.closest('[data-reka-popper-content-wrapper]')) {
+    return false;
+  }
+  if (el.classList.contains('hidden')) {
+    return false;
+  }
+  const style = window.getComputedStyle(el);
+  return style.display !== 'none' && style.visibility !== 'hidden';
+}
+
+function hasActiveTopLayerOverlay(target?: EventTarget | null) {
+  if (target instanceof Element) {
+    if (target.closest(TOP_LAYER_TARGET_SELECTOR)) {
+      return true;
+    }
+    const dialog = target.closest('[role="dialog"][data-state="open"]');
+    if (dialog && isVisibleTopLayerElement(dialog)) {
+      return true;
+    }
+  }
+  const candidates = document.querySelectorAll(TOP_LAYER_OPEN_SELECTOR);
+  for (const el of candidates) {
+    if (isVisibleTopLayerElement(el)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 const mergedContentProps = computed(() => {
   const base = { ...(props.contentProps ?? {}) } as PopoverContentProps &
     Record<string, unknown>;
@@ -58,6 +94,52 @@ const mergedContentProps = computed(() => {
     // 给箭头留出间距，避免贴边裁切
     base.sideOffset = 8;
   }
+
+  const userPointerDownOutside = base.onPointerDownOutside as
+    | ((event: any) => void)
+    | undefined;
+  const userFocusOutside = base.onFocusOutside as
+    | ((event: any) => void)
+    | undefined;
+  const userInteractOutside = base.onInteractOutside as
+    | ((event: any) => void)
+    | undefined;
+  const userEscapeKeyDown = base.onEscapeKeyDown as
+    | ((event: any) => void)
+    | undefined;
+
+  base.onPointerDownOutside = (event: any) => {
+    if (hasActiveTopLayerOverlay(event?.detail?.originalEvent?.target)) {
+      event.preventDefault();
+      return;
+    }
+    userPointerDownOutside?.(event);
+  };
+
+  base.onFocusOutside = (event: any) => {
+    if (hasActiveTopLayerOverlay(event?.detail?.originalEvent?.target)) {
+      event.preventDefault();
+      return;
+    }
+    userFocusOutside?.(event);
+  };
+
+  base.onInteractOutside = (event: any) => {
+    if (hasActiveTopLayerOverlay(event?.detail?.originalEvent?.target)) {
+      event.preventDefault();
+      return;
+    }
+    userInteractOutside?.(event);
+  };
+
+  base.onEscapeKeyDown = (event: any) => {
+    if (hasActiveTopLayerOverlay(null)) {
+      event.preventDefault();
+      return;
+    }
+    userEscapeKeyDown?.(event);
+  };
+
   return base;
 });
 

@@ -15,11 +15,11 @@ export const INBOX_MESSAGE_TYPE_OPTIONS = [
 ] as const;
 
 export const INBOX_CATEGORY_OPTIONS = [
-  { color: 'processing', icon: 'lucide:bell', labelKey: 'inbox.category.notice', value: 'notice' },
-  { color: 'warning', icon: 'lucide:clipboard-check', labelKey: 'inbox.category.approval', value: 'approval' },
-  { color: 'gold', icon: 'lucide:list-todo', labelKey: 'inbox.category.task', value: 'task' },
-  { color: 'success', icon: 'lucide:users', labelKey: 'inbox.category.crm', value: 'crm' },
-  { color: 'error', icon: 'lucide:shield-alert', labelKey: 'inbox.category.alert', value: 'alert' },
+  { color: 'processing', icon: 'lucide:bell', iconClass: 'text-blue-500 dark:text-blue-400', labelKey: 'inbox.category.notice', value: 'notice' },
+  { color: 'warning', icon: 'lucide:clipboard-check', iconClass: 'text-orange-500 dark:text-orange-400', labelKey: 'inbox.category.approval', value: 'approval' },
+  { color: 'gold', icon: 'lucide:list-todo', iconClass: 'text-amber-500 dark:text-amber-400', labelKey: 'inbox.category.task', value: 'task' },
+  { color: 'success', icon: 'lucide:users', iconClass: 'text-emerald-500 dark:text-emerald-400', labelKey: 'inbox.category.crm', value: 'crm' },
+  { color: 'error', icon: 'lucide:shield-alert', iconClass: 'text-red-500 dark:text-red-400', labelKey: 'inbox.category.alert', value: 'alert' },
 ] as const;
 
 export const INBOX_PRIORITY_OPTIONS = [

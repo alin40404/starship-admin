@@ -91,23 +91,42 @@ watch(isMobile, (mobile) => {
   }
 });
 
+function isVisibleTopLayerElement(el: Element) {
+  if (el.closest('[data-reka-popper-content-wrapper]')) {
+    return false;
+  }
+  if (el.classList.contains('hidden')) {
+    return false;
+  }
+  const style = window.getComputedStyle(el);
+  return style.display !== 'none' && style.visibility !== 'hidden';
+}
+
 function isDrawerInteraction(target: EventTarget | null) {
-  return (
-    target instanceof Element &&
-    Boolean(
-      target.closest(
-        '.ant-drawer-root, .ant-drawer-mask, .ant-drawer, .inbox-detail-drawer, [data-dismissable-modal]',
-      ),
+  if (!(target instanceof Element)) {
+    return false;
+  }
+  if (
+    target.closest(
+      '.ant-drawer-root, .ant-drawer-mask, .ant-drawer, .ant-modal-root, .ant-modal-wrap, .ant-modal-mask, .ant-modal, [data-dismissable-drawer], [data-dismissable-modal]',
     )
-  );
+  ) {
+    return true;
+  }
+  const dialog = target.closest('[role="dialog"][data-state="open"]');
+  return Boolean(dialog && isVisibleTopLayerElement(dialog));
 }
 
 function isDrawerOpen() {
-  return Boolean(
-    document.querySelector(
-      '.ant-drawer-open, .inbox-detail-drawer[data-state="open"]',
-    ),
+  const candidates = document.querySelectorAll(
+    '.ant-drawer-open, .ant-modal-wrap, [data-dismissable-drawer], [data-dismissable-modal], [role="dialog"][data-state="open"]',
   );
+  for (const el of candidates) {
+    if (isVisibleTopLayerElement(el)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function shouldSuppressDismiss(target: EventTarget | null) {

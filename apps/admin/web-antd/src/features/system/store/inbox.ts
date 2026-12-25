@@ -37,6 +37,11 @@ export const useInboxStore = defineStore('inbox', () => {
   const page = ref(1);
   const activeCategory = ref(INBOX_ALL_CATEGORY_KEY);
   const visibleCategories = ref<InboxCategory[]>([]);
+  const listVersion = ref(0);
+
+  function notifyListChanged() {
+    listVersion.value += 1;
+  }
 
   function resolveCategoryParam() {
     return activeCategory.value === INBOX_ALL_CATEGORY_KEY
@@ -125,16 +130,49 @@ export const useInboxStore = defineStore('inbox', () => {
     await refresh();
   }
 
+  async function refreshCounts() {
+    try {
+      const [countResult, stats] = await Promise.all([
+        fetchInboxUnreadCount(),
+        fetchInboxCategoryStats(),
+      ]);
+      unreadCount.value = countResult.count;
+      categoryStats.value = stats;
+    } catch {
+      // ignore
+    }
+  }
+
+  async function removeMessage(id: number) {
+    recentMessages.value = recentMessages.value.filter((item) => item.id !== id);
+    notifyListChanged();
+    await refreshCounts();
+  }
+
+  async function markMessageRead(id: number) {
+    const target = recentMessages.value.find((item) => item.id === id);
+    if (target) {
+      target.is_read = 1;
+    }
+    notifyListChanged();
+    await refreshCounts();
+  }
+
   return {
     $reset,
     activeCategory,
     categoryStats,
     hasMore,
+    listVersion,
     loading,
     loadingMore,
     loadMore,
+    markMessageRead,
+    notifyListChanged,
     recentMessages,
     refresh,
+    refreshCounts,
+    removeMessage,
     reset,
     setActiveCategory,
     unreadCount,

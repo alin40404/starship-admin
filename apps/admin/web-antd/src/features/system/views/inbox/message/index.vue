@@ -2,7 +2,7 @@
 import type { OnActionClickParams, VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { InboxCategoryStats, InboxMessageRow } from '#/features/system/api/inbox';
 
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onActivated, onDeactivated, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import { Page } from '@vben/common-ui';
@@ -33,7 +33,7 @@ import { useColumns, useGridFormSchema, buildInboxMessageMobileCrudConfig } from
 import DetailDrawer from './modules/detail-drawer.vue';
 
 const inboxStore = useInboxStore();
-const { activeCategory, categoryStats, visibleCategories } =
+const { activeCategory, categoryStats, listVersion, visibleCategories } =
   storeToRefs(inboxStore);
 
 const route = useRoute();
@@ -173,6 +173,31 @@ async function onRefresh() {
   await Promise.all([reload(), inboxStore.refresh()]);
 }
 
+let isViewActive = true;
+let pendingListReload = false;
+
+onActivated(() => {
+  isViewActive = true;
+  if (pendingListReload) {
+    pendingListReload = false;
+    clearSelection();
+    reload();
+  }
+});
+
+onDeactivated(() => {
+  isViewActive = false;
+});
+
+watch(listVersion, () => {
+  if (!isViewActive) {
+    pendingListReload = true;
+    return;
+  }
+  clearSelection();
+  reload();
+});
+
 onMounted(() => {
   const queryCategory =
     typeof route.query.category === 'string' ? route.query.category : undefined;
@@ -279,7 +304,11 @@ function onBatchDelete() {
             type="button"
             @click="onCategoryChange(item.value)"
           >
-            <IconifyIcon class="inbox-category-item__icon" :icon="item.icon" />
+            <IconifyIcon
+              class="inbox-category-item__icon"
+              :class="activeCategory === item.value ? undefined : item.iconClass"
+              :icon="item.icon"
+            />
             <span class="inbox-category-item__label">{{ $t(item.labelKey) }}</span>
             <span
               v-if="getCategoryCount(item.value) > 0"

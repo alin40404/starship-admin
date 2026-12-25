@@ -83,6 +83,23 @@ function categoryClass(category?: NotificationItem['category']) {
   }
 }
 
+function categoryTabIconClass(value: string) {
+  switch (value) {
+    case 'notice':
+      return 'text-blue-500 dark:text-blue-400';
+    case 'approval':
+      return 'text-orange-500 dark:text-orange-400';
+    case 'task':
+      return 'text-amber-500 dark:text-amber-400';
+    case 'crm':
+      return 'text-emerald-500 dark:text-emerald-400';
+    case 'alert':
+      return 'text-red-500 dark:text-red-400';
+    default:
+      return '';
+  }
+}
+
 function showCategoryIcon(item: NotificationItem) {
   return Boolean(item.icon || item.category);
 }
@@ -139,6 +156,11 @@ function showCategoryIcon(item: NotificationItem) {
         <IconifyIcon
           v-if="tab.icon"
           class="size-3.5 shrink-0"
+          :class="
+            activeCategory === tab.value
+              ? undefined
+              : categoryTabIconClass(tab.value)
+          "
           :icon="tab.icon"
         />
         <span class="max-w-16 truncate">{{ tab.label }}</span>
@@ -350,6 +372,12 @@ function showCategoryIcon(item: NotificationItem) {
 .notification-category-tab--active {
   border-color: hsl(var(--primary));
   background-color: hsl(var(--primary) / 0.08);
+  color: hsl(var(--primary));
+}
+
+.notification-category-tab--active:hover {
+  border-color: hsl(var(--primary));
+  background-color: hsl(var(--primary) / 0.14);
   color: hsl(var(--primary));
 }
 
