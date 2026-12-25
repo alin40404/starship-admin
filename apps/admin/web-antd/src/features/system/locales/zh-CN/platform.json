@@ -106,6 +106,7 @@
     },
     "saveConfig": "保存配置",
     "saved": "配置已保存",
+    "baseVersion": "底座版本",
     "smsTest": {
       "title": "发送测试",
       "mobilePlaceholder": "请输入接收测试短信的手机号",
@@ -181,7 +182,7 @@
         },
         "version": {
           "label": "版本号",
-          "remark": ""
+          "remark": "当前业务系统版本号，如：1.0.0"
         },
         "timezone": {
           "label": "时区",

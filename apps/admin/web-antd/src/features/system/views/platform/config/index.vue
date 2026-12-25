@@ -31,6 +31,7 @@ interface ConfigSection {
 const { hasAccessByCodes } = useAccess();
 
 const activeSection = ref<ConfigSectionKey>('basic');
+const baseVersion = ref('');
 const settingsFormRef = useTemplateRef<InstanceType<typeof SettingsForm>>(
   'settingsFormRef',
 );
@@ -121,6 +122,15 @@ const currentSection = computed(
             {{ item.description }}
           </div>
         </button>
+
+        <div
+          v-if="baseVersion"
+          class="config-base-version hidden md:flex"
+          :title="`Starship Admin v${baseVersion}`"
+        >
+          <span>{{ $t('platform.config.baseVersion') }}</span>
+          <span class="font-mono">v{{ baseVersion }}</span>
+        </div>
       </aside>
 
       <main class="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -153,6 +163,7 @@ const currentSection = computed(
           class="min-h-0 flex-1 px-5 py-3"
           :group-name="activeSettingsGroup"
           :can-manage="canManageSite()"
+          @base-version="(version) => (baseVersion = version)"
         />
         <RuntimeParams
           v-else
@@ -277,6 +288,19 @@ const currentSection = computed(
 
   .config-section-item.is-active .config-section-item__desc {
     color: hsl(var(--muted-foreground));
+  }
+
+  .config-base-version {
+    margin-top: auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border-top: 1px solid hsl(var(--border) / 0.6);
+    padding: 10px 14px;
+    font-size: calc(var(--font-size-base, 16px) * 11 / 16);
+    line-height: 1.25;
+    color: hsl(var(--muted-foreground) / 0.72);
+    flex-shrink: 0;
   }
 }
 </style>

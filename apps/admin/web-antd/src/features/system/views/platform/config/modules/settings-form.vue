@@ -45,7 +45,6 @@ import {
   mergeSiteTimezoneSelectOptions,
   SITE_FIXED_PAGE_KEY,
   SITE_TIMEZONE_KEY,
-  SITE_VERSION_KEY,
   STORAGE_DRIVER_KEY,
   type HomePathCascaderOption,
 } from '../data';
@@ -58,6 +57,10 @@ import HomePathCascader from './home-path-cascader.vue';
 const props = defineProps<{
   canManage: boolean;
   groupName: string;
+}>();
+
+const emit = defineEmits<{
+  baseVersion: [version: string];
 }>();
 
 const scrollWrapRef = useTemplateRef<HTMLElement>('scrollWrapRef');
@@ -133,6 +136,9 @@ async function loadConfigs() {
         loadSiteTimezoneOptions(),
       ]);
       rows.value = result.list ?? [];
+      if (result.base_version) {
+        emit('baseVersion', result.base_version);
+      }
       syncDraftFromRows(rows.value);
       refreshHomePathCascader(menuTree);
       return;
@@ -410,8 +416,7 @@ defineExpose({
               />
               <Input
                 v-else
-                :disabled="!props.canManage && row.key !== SITE_VERSION_KEY"
-                :readonly="row.key === SITE_VERSION_KEY"
+                :disabled="!props.canManage"
                 :class="fieldControlClass"
                 :value="draftValues[row.key]"
                 @update:value="(val) => (draftValues[row.key] = val)"

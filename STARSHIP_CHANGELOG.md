@@ -2,6 +2,16 @@
 
 本文件记录 **Starship Admin** 底座的版本变更。版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.3.7] — 2026-12-25
+
+### Changed
+
+- 解耦业务版本号与底座版本号：基础配置 `site.version` 改为后台可编辑（留给下游业务项目维护，默认 `1.0.0`）；底座版本由 `GET /system/configs` 返回 `base_version`，于「系统配置」左侧分组菜单底部以小字号只读展示
+
+### Fixed
+
+- 统一全局 `<Spin>` 加载提示文案（`.ant-spin-text`）字号为动态 `12px`（`calc(var(--font-size-base) * 12 / 16)`），修复继承 `16px` 基准字号偏大的问题
+
 ## [1.3.6] — 2026-12-25
 
 ### Fixed

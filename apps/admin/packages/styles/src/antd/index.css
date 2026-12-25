@@ -114,6 +114,13 @@ textarea.ant-input,
   font-size: var(--text-sm, 0.875rem) !important;
 }
 
+/** Spin 加载提示文案：跟随 base×12/16（主题 16 → 12px） */
+.ant-spin .ant-spin-text,
+.ant-spin-nested-loading > div > .ant-spin .ant-spin-text {
+  font-size: calc(var(--font-size-base, 16px) * 12 / 16) !important;
+  padding-top: 6px;
+}
+
 /** Tooltip 提示文字：跟随 --admin-font-control（base×13/16，主题 16 → 13px） */
 .ant-tooltip-inner {
   font-size: var(
