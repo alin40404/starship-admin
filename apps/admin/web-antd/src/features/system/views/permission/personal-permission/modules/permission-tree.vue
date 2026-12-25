@@ -919,7 +919,7 @@ function splitChildren(node: PersonalPermissionMenuNode): {
 @media (max-width: 767px) {
   .perm-btn-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    padding-inline: 0.5rem 0.375rem;
+    padding-right: 0.375rem;
   }
 }
 
