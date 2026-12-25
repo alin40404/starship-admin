@@ -1,7 +1,16 @@
 <script lang="ts" setup generic="T extends Record<string, any>">
 import type { MobileCrudListConfig } from './types';
 
-import { computed, nextTick, onMounted, provide, reactive, ref, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  provide,
+  reactive,
+  ref,
+  watch,
+} from 'vue';
 
 import { EmptyIcon, IconifyIcon } from '@vben/icons';
 import { preferences } from '@vben/preferences';
@@ -160,6 +169,29 @@ const showToolbarCustom = computed(() => !!props.toolbarConfig?.custom);
 
 const isMaximized = ref(false);
 const customDrawerOpen = ref(false);
+
+const bodyRef = ref<HTMLElement | null>(null);
+const isAtTop = ref(true);
+const isAtBottom = ref(true);
+let bodyResizeObserver: ResizeObserver | null = null;
+
+function updateScrollEdgeState() {
+  const el = bodyRef.value;
+  if (!el) {
+    isAtTop.value = true;
+    isAtBottom.value = true;
+    return;
+  }
+  isAtTop.value = el.scrollTop <= 1;
+  isAtBottom.value = el.scrollHeight - el.clientHeight - el.scrollTop <= 1;
+}
+
+function scheduleUpdateScrollEdgeState() {
+  void nextTick(() => {
+    updateScrollEdgeState();
+    requestAnimationFrame(updateScrollEdgeState);
+  });
+}
 
 function buildDefaultHiddenFieldLabels(fields: MobileListField<T>[]) {
   return new Set(
@@ -331,8 +363,27 @@ watch(filterDrawerOpen, async (open) => {
   await filterFormApi.setValues(filterValues.value);
 });
 
+watch([list, loading, hiddenFieldLabels, isMaximized], () => {
+  scheduleUpdateScrollEdgeState();
+});
+
 onMounted(() => {
   loadData();
+  scheduleUpdateScrollEdgeState();
+  if (typeof ResizeObserver !== 'undefined' && bodyRef.value) {
+    bodyResizeObserver = new ResizeObserver(() => {
+      updateScrollEdgeState();
+    });
+    bodyResizeObserver.observe(bodyRef.value);
+    if (bodyRef.value.firstElementChild) {
+      bodyResizeObserver.observe(bodyRef.value.firstElementChild);
+    }
+  }
+});
+
+onBeforeUnmount(() => {
+  bodyResizeObserver?.disconnect();
+  bodyResizeObserver = null;
 });
 </script>
 
@@ -358,7 +409,11 @@ onMounted(() => {
       </template>
     </VxeToolbar>
 
-    <div v-if="showSearchBar" class="mobile-crud-list__search shrink-0 pb-3">
+    <div
+      v-if="showSearchBar"
+      class="mobile-crud-list__search shrink-0 pb-3"
+      :class="{ 'mobile-crud-list__search--at-top': isAtTop }"
+    >
       <Space.Compact block class="mobile-crud-list__search-compact w-full">
         <Button
           v-if="selectionEnabled"
@@ -408,7 +463,11 @@ onMounted(() => {
       </Space.Compact>
     </div>
 
-    <div class="mobile-crud-list__body min-h-0 flex-1 overflow-y-auto">
+    <div
+      ref="bodyRef"
+      class="mobile-crud-list__body min-h-0 flex-1 overflow-y-auto"
+      @scroll.passive="updateScrollEdgeState"
+    >
       <Spin :spinning="loading" wrapper-class-name="mobile-crud-list__spin">
         <div v-if="list.length > 0" class="mobile-crud-list__cards">
           <div
@@ -545,7 +604,10 @@ onMounted(() => {
       </Spin>
     </div>
 
-    <div class="mobile-crud-list__pager shrink-0">
+    <div
+      class="mobile-crud-list__pager shrink-0"
+      :class="{ 'mobile-crud-list__pager--at-bottom': isAtBottom }"
+    >
       <span class="mobile-crud-list__pager-total">共 {{ total }} 条</span>
       <Pagination
         :current="currentPage"

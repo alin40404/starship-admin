@@ -19,6 +19,9 @@ export interface AdminRow {
   department?: { id: number; name: string } | null;
   roles?: { id: number; name: string }[];
   posts?: { id: number; name: string }[];
+  grant_count?: number;
+  deny_count?: number;
+  has_personal_override?: boolean;
 }
 
 export interface AdminSavePayload {

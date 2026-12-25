@@ -3,7 +3,11 @@ import type { LoginLogRow } from '#/features/system/api/monitor';
 
 import { computed, ref } from 'vue';
 
-import { Descriptions, Drawer, Tag } from 'ant-design-vue';
+import { useVbenDrawer } from '@vben/common-ui';
+import { IconifyIcon } from '@vben/icons';
+import { formatDateTime } from '@vben/utils';
+
+import { Spin, Tag } from 'ant-design-vue';
 
 import { fetchLoginLog } from '#/features/system/api/monitor';
 import {
@@ -11,26 +15,13 @@ import {
   getMonitorLoginStatusTagOptions,
 } from '#/features/system/constants/monitor-permissions';
 import { $t } from '#/locales';
-import { formatDateTime } from '@vben/utils';
 
-const descriptionsLabelStyle = {
-  minWidth: '148px',
-  width: '148px',
-  whiteSpace: 'nowrap' as const,
-  fontSize: 'var(--text-sm, 0.875rem)',
-};
-
-const descriptionsContentStyle = {
-  fontSize: 'var(--text-sm, 0.875rem)',
-};
-
-function resolveTagOption<T extends { color: string; label: string; value: unknown }>(
-  options: readonly T[],
-  value: unknown,
-) {
+function resolveTagOption<
+  T extends { color: string; label: string; value: unknown },
+>(options: readonly T[], value: unknown) {
   return options.find((item) => item.value === value);
 }
-const open = ref(false);
+
 const loading = ref(false);
 const detail = ref<LoginLogRow | null>(null);
 
@@ -46,10 +37,24 @@ const statusTag = computed(() =>
     : undefined,
 );
 
+const [Drawer, drawerApi] = useVbenDrawer({
+  closeOnClickModal: true,
+  showConfirmButton: false,
+  onOpenChange(isOpen: boolean) {
+    if (!isOpen) {
+      return;
+    }
+    drawerApi.setState({
+      cancelText: $t('system.shared.close'),
+      showConfirmButton: false,
+    });
+  },
+});
+
 async function show(id: number, preview?: LoginLogRow) {
-  open.value = true;
   detail.value = preview?.id === id ? preview : null;
   loading.value = !detail.value;
+  drawerApi.open();
   try {
     detail.value = await fetchLoginLog(id);
   } finally {
@@ -62,34 +67,90 @@ defineExpose({ open: show });
 
 <template>
   <Drawer
-    v-model:open="open"
-    :loading="loading"
     :title="$t('monitor.loginLog.detailTitle')"
-    width="min(92vw, 880px)"
+    class="max-w-[560px] w-[92vw]"
   >
-    <Descriptions
-      v-if="detail"
-      :column="1"
-      bordered
-      :content-style="descriptionsContentStyle"
-      :label-style="descriptionsLabelStyle"
-      size="small"
-    >
-      <Descriptions.Item :label="$t('monitor.loginLog.columnUsername')">{{ detail.username }}</Descriptions.Item>
-      <Descriptions.Item :label="$t('monitor.shared.action')">
-        <Tag v-if="actionTag" :color="actionTag.color">{{ actionTag.label }}</Tag>
-        <span v-else>—</span>
-      </Descriptions.Item>
-      <Descriptions.Item :label="$t('monitor.shared.status')">
-        <Tag v-if="statusTag" :color="statusTag.color">{{ statusTag.label }}</Tag>
-        <span v-else>—</span>
-      </Descriptions.Item>
-      <Descriptions.Item :label="$t('monitor.shared.message')">{{ detail.message || '—' }}</Descriptions.Item>
-      <Descriptions.Item label="IP">{{ detail.ip || '—' }}</Descriptions.Item>
-      <Descriptions.Item label="User-Agent">{{ detail.user_agent || '—' }}</Descriptions.Item>
-      <Descriptions.Item :label="$t('monitor.shared.time')">
-        {{ detail.created_at ? formatDateTime(detail.created_at) : '—' }}
-      </Descriptions.Item>
-    </Descriptions>
+    <Spin :spinning="loading" wrapper-class-name="w-full">
+      <div v-if="detail" class="space-y-4">
+        <!-- 顶部核心摘要卡 -->
+        <div class="border-border bg-muted/25 rounded border px-4 py-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-foreground min-w-0 flex-1 text-base font-semibold leading-snug">
+              {{ detail.username || '—' }}
+            </div>
+            <div class="flex shrink-0 flex-wrap items-center gap-1.5">
+              <Tag v-if="actionTag" class="m-0" :color="actionTag.color">
+                {{ actionTag.label }}
+              </Tag>
+              <Tag v-if="statusTag" class="m-0" :color="statusTag.color">
+                {{ statusTag.label }}
+              </Tag>
+            </div>
+          </div>
+
+          <div
+            class="border-border/60 text-muted-foreground mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t pt-2.5 text-xs"
+          >
+            <span class="inline-flex items-center gap-1.5 font-mono">
+              <IconifyIcon class="size-3.5 shrink-0" icon="lucide:globe" />
+              <span>{{ detail.ip || '—' }}</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <IconifyIcon class="size-3.5 shrink-0" icon="lucide:clock" />
+              <span>
+                {{ detail.created_at ? formatDateTime(detail.created_at) : '—' }}
+              </span>
+            </span>
+          </div>
+        </div>
+
+        <!-- 登录元信息（2列键值网格） -->
+        <div class="border-border bg-background rounded border px-4 py-3">
+          <div class="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+            <div class="min-w-0">
+              <div class="text-muted-foreground mb-1 text-xs">
+                {{ $t('monitor.shared.action') }}
+              </div>
+              <div>
+                <Tag v-if="actionTag" class="m-0" :color="actionTag.color">
+                  {{ actionTag.label }}
+                </Tag>
+                <span v-else class="text-muted-foreground text-sm">—</span>
+              </div>
+            </div>
+
+            <div class="min-w-0">
+              <div class="text-muted-foreground mb-1 text-xs">
+                {{ $t('monitor.shared.status') }}
+              </div>
+              <div>
+                <Tag v-if="statusTag" class="m-0" :color="statusTag.color">
+                  {{ statusTag.label }}
+                </Tag>
+                <span v-else class="text-muted-foreground text-sm">—</span>
+              </div>
+            </div>
+
+            <div class="min-w-0 sm:col-span-2">
+              <div class="text-muted-foreground mb-1 text-xs">
+                {{ $t('monitor.shared.message') }}
+              </div>
+              <div
+                class="border-border bg-muted/30 text-foreground rounded border px-2.5 py-1.5 text-sm leading-relaxed"
+              >
+                {{ detail.message || '—' }}
+              </div>
+            </div>
+
+            <div class="min-w-0 sm:col-span-2">
+              <div class="text-muted-foreground mb-1 text-xs">User-Agent</div>
+              <div class="text-foreground/80 break-all text-xs leading-relaxed">
+                {{ detail.user_agent || '—' }}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Spin>
   </Drawer>
 </template>

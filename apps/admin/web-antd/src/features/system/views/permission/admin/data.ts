@@ -18,6 +18,8 @@ import { formatDateTime } from '@vben/utils';
 import { fetchDepartmentOptionsTree } from '#/features/system/api/department';
 import { TABLE_CELL_EMPTY } from '#/constants/table';
 import { ADMIN_PERMISSIONS } from '#/features/system/constants/admin-permissions';
+import { PERSONAL_PERMISSION_PERMISSIONS } from '#/features/system/constants/personal-permission-permissions';
+import { formatPersonalPermText } from '#/features/system/views/permission/personal-permission/data';
 import { $t } from '#/locales';
 
 export function mapDeptForTreeSelect(
@@ -135,6 +137,7 @@ export function useGridFormSchema(): VbenFormSchema[] {
 
 export type AdminAccessChecker = {
   can: (code: string) => boolean;
+  currentAdminId?: number | null;
 };
 
 export function useColumns(
@@ -212,6 +215,15 @@ export function useColumns(
       title: $t('permission.admin.roles'),
     },
     {
+      field: 'personal_perm',
+      minWidth: 120,
+      mobile: {
+        format: (row) => formatPersonalPermText(row),
+      },
+      slots: { default: 'personal_perm' },
+      title: $t('permission.admin.personalPerm'),
+    },
+    {
       field: 'updated_at',
       formatter: ({ row }: { row: AdminRow }) =>
         row.updated_at ? formatDateTime(row.updated_at) : TABLE_CELL_EMPTY,
@@ -264,6 +276,15 @@ export function useColumns(
             type: 'link',
           },
           {
+            code: 'personal_perm',
+            show: (row: AdminRow) =>
+              row.is_super !== 1 &&
+              row.id !== access.currentAdminId &&
+              access.can(PERSONAL_PERMISSION_PERMISSIONS.CONFIG),
+            text: $t('permission.admin.personalPerm'),
+            type: 'link',
+          },
+          {
             code: 'delete',
             danger: true,
             show: (row: AdminRow) =>
@@ -276,7 +297,7 @@ export function useColumns(
       },
       fixed: 'right',
       title: $t('crud.columnActions'),
-      width: 160,
+      width: 220,
     },
   ] as CrudGridColumn<AdminRow>[];
 }

@@ -189,6 +189,31 @@ function onBatchDelete() {
       <DetailDrawer ref="detailDrawerRef" @read="onRefresh" />
       <div class="min-h-0 flex-1">
         <CrudView class="h-full">
+          <template #trace_id="{ row }">
+            <button
+              v-if="
+                access.can(MONITOR_EXCEPTION_LOG_PERMISSIONS.QUERY) &&
+                row.trace_id
+              "
+              class="hover:text-primary max-w-full cursor-pointer truncate text-left font-mono transition hover:underline"
+              :class="
+                row.is_read !== 1
+                  ? 'text-primary font-medium'
+                  : 'text-foreground'
+              "
+              type="button"
+              @click="detailDrawerRef?.open(row.id, row)"
+            >
+              {{ row.trace_id }}
+            </button>
+            <span
+              v-else
+              class="truncate font-mono"
+              :class="{ 'text-primary font-medium': row.is_read !== 1 }"
+            >
+              {{ row.trace_id || '—' }}
+            </span>
+          </template>
           <template #toolbar-actions>
             <div
               v-if="selectedRows.length > 0"
@@ -196,6 +221,7 @@ function onBatchDelete() {
             >
               <Button
                 v-if="access.can(MONITOR_EXCEPTION_LOG_PERMISSIONS.QUERY)"
+                class="batch-btn-enable"
                 :disabled="selectedUnreadIds.length === 0"
                 @click="onMarkSelectedRead"
               >
@@ -206,7 +232,7 @@ function onBatchDelete() {
               </Button>
               <Button
                 v-if="access.can(MONITOR_EXCEPTION_LOG_PERMISSIONS.QUERY)"
-                class="ml-2"
+                class="batch-btn-disable ml-2"
                 :disabled="selectedReadIds.length === 0"
                 @click="onMarkSelectedUnread"
               >

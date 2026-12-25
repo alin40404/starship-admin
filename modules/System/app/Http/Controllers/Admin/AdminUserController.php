@@ -14,6 +14,7 @@ use Modules\System\App\Models\Department;
 use Modules\System\App\Models\Post;
 use Modules\System\App\Models\Role;
 use Modules\System\App\Services\DataScopeService;
+use Modules\System\App\Services\PersonalPermissionService;
 use Modules\System\App\Support\AdminRuntimeConfig;
 use Modules\System\App\Support\SiteConfig;
 
@@ -102,7 +103,10 @@ class AdminUserController extends Controller
             $query->orderByDesc('id');
         }
 
-        return ApiResponse::success($query->paginate(AdminRuntimeConfig::perPage($request->get('per_page'))));
+        $paginator = $query->paginate(AdminRuntimeConfig::perPage($request->get('per_page')));
+        app(PersonalPermissionService::class)->attachCountsToPaginator($paginator);
+
+        return ApiResponse::success($paginator);
     }
 
     public function store(Request $request): JsonResponse

@@ -7,10 +7,11 @@ import { computed } from 'vue';
 import { useAccess } from '@vben/access';
 import { Page, useVbenDrawer } from '@vben/common-ui';
 import { Plus } from '@vben/icons';
+import { useUserStore } from '@vben/stores';
 
 import { $t } from '@vben/locales';
 
-import { Button, message, Modal } from 'ant-design-vue';
+import { Button, message, Modal, Tag } from 'ant-design-vue';
 
 import { useResponsiveCrud } from '#/adapter/mobile-list';
 import {
@@ -29,15 +30,29 @@ import {
   useGridFormSchema,
 } from './data';
 import AdminForm from './modules/form.vue';
+import PersonalPermissionConfigDrawer from '../personal-permission/modules/config-drawer.vue';
 
 const { hasAccessByCodes } = useAccess();
+const userStore = useUserStore();
+
+const currentAdminId = computed(() => {
+  const id = Number(userStore.userInfo?.userId ?? 0);
+  return Number.isFinite(id) && id > 0 ? id : null;
+});
 
 const adminAccess = {
   can: (code: string) => hasAccessByCodes([code]),
+  get currentAdminId() {
+    return currentAdminId.value;
+  },
 };
 
 const [AdminFormDrawer, adminFormDrawerApi] = useVbenDrawer({
   connectedComponent: AdminForm,
+});
+
+const [PersonalPermDrawer, personalPermDrawerApi] = useVbenDrawer({
+  connectedComponent: PersonalPermissionConfigDrawer,
 });
 
 function onCreate() {
@@ -48,9 +63,20 @@ function onEdit(row: AdminRow) {
   adminFormDrawerApi.setData(row).open();
 }
 
+function onPersonalPerm(row: AdminRow) {
+  personalPermDrawerApi
+    .setData({
+      adminId: row.id,
+      adminName: row.nickname || row.real_name || row.username,
+    })
+    .open();
+}
+
 function onActionClick({ code, row }: OnActionClickParams<AdminRow>) {
   if (code === 'edit') {
     onEdit(row);
+  } else if (code === 'personal_perm') {
+    onPersonalPerm(row);
   } else if (code === 'delete') {
     onDelete(row);
   }
@@ -250,7 +276,32 @@ function onBatchUpdateStatus(status: 0 | 1) {
 <template>
   <Page auto-content-height>
     <AdminFormDrawer class="w-[560px]" @success="onRefresh" />
+    <PersonalPermDrawer @success="onRefresh" />
     <CrudView>
+      <template #personal_perm="{ row }">
+        <div
+          v-if="(row.grant_count ?? 0) > 0 || (row.deny_count ?? 0) > 0"
+          class="flex flex-wrap items-center gap-1"
+        >
+          <Tag
+            v-if="(row.grant_count ?? 0) > 0"
+            class="m-0"
+            color="warning"
+          >
+            +{{ row.grant_count }}
+          </Tag>
+          <Tag
+            v-if="(row.deny_count ?? 0) > 0"
+            class="m-0"
+            color="error"
+          >
+            -{{ row.deny_count }}
+          </Tag>
+        </div>
+        <span v-else class="text-muted-foreground">
+          {{ $t('permission.personalPermission.none') }}
+        </span>
+      </template>
       <template #toolbar-actions>
         <div
           v-if="selectedRows.length > 0"

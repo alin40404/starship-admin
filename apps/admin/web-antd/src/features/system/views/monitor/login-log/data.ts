@@ -90,6 +90,14 @@ export function useColumns(
     },
     {
       align: 'left',
+      field: 'message',
+      formatter: ({ cellValue }) => cellValue ?? TABLE_CELL_EMPTY,
+      minWidth: 140,
+      slots: { default: 'message' },
+      title: $t('monitor.shared.message'),
+    },
+    {
+      align: 'left',
       field: 'username',
       minWidth: 120,
       title: $t('monitor.loginLog.columnUsername'),
@@ -125,13 +133,6 @@ export function useColumns(
       },
       title: $t('monitor.shared.status'),
       width: 90,
-    },
-    {
-      align: 'left',
-      field: 'message',
-      formatter: ({ cellValue }) => cellValue ?? TABLE_CELL_EMPTY,
-      minWidth: 140,
-      title: $t('monitor.shared.message'),
     },
     {
       align: 'left',

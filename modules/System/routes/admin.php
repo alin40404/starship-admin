@@ -16,6 +16,7 @@ use Modules\System\App\Http\Controllers\Admin\LoginLogController;
 use Modules\System\App\Http\Controllers\Admin\OperationLogController;
 use Modules\System\App\Http\Controllers\Admin\InboxMessageController;
 use Modules\System\App\Http\Controllers\Admin\MenuController;
+use Modules\System\App\Http\Controllers\Admin\PersonalPermissionController;
 use Modules\System\App\Http\Controllers\Admin\PluginController;
 use Modules\System\App\Http\Controllers\Admin\PostController;
 use Modules\System\App\Http\Controllers\Admin\ThemeController;
@@ -34,6 +35,7 @@ use Modules\System\App\Support\OperationLogPermissions;
 use Modules\System\App\Support\InboxPermissions;
 use Modules\System\App\Support\MenuPermissions;
 use Modules\System\App\Support\ModulePermissions;
+use Modules\System\App\Support\PersonalPermissionPermissions;
 use Modules\System\App\Support\PluginPermissions;
 use Modules\System\App\Support\PostPermissions;
 use Modules\System\App\Support\RolePermissions;
@@ -207,6 +209,20 @@ Route::middleware(['api', 'admin.installed', 'admin.forbidden_ip', 'admin.mainte
             ->middleware('admin.permission:'.AdminPermissions::UPDATE);
         Route::post('admins/{id}/delete', [AdminUserController::class, 'destroy'])
             ->middleware('admin.permission:'.AdminPermissions::DELETE);
+
+        // 个人权限（/permission/personal-permissions）— 权限码见 PersonalPermissionPermissions
+        Route::get('personal-permissions', [PersonalPermissionController::class, 'index'])
+            ->middleware('admin.permission:'.PersonalPermissionPermissions::QUERY);
+        Route::get('personal-permissions/options', [PersonalPermissionController::class, 'options'])
+            ->middleware('admin.permission.any:'.PersonalPermissionPermissions::QUERY.','.PersonalPermissionPermissions::COPY);
+        Route::post('personal-permissions/copy', [PersonalPermissionController::class, 'copy'])
+            ->middleware('admin.permission:'.PersonalPermissionPermissions::COPY);
+        Route::get('personal-permissions/{id}', [PersonalPermissionController::class, 'show'])
+            ->whereNumber('id')
+            ->middleware('admin.permission:'.PersonalPermissionPermissions::CONFIG);
+        Route::post('personal-permissions/{id}', [PersonalPermissionController::class, 'update'])
+            ->whereNumber('id')
+            ->middleware('admin.permission:'.PersonalPermissionPermissions::CONFIG);
 
         Route::get('configs', [ConfigController::class, 'index'])
             ->middleware('admin.permission:'.ConfigPermissions::QUERY);

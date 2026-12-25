@@ -48,7 +48,13 @@ class ExceptionLogController extends Controller
             $query->orderByDesc('id');
         }
 
-        return ApiResponse::success($query->paginate(AdminRuntimeConfig::perPage($request->get('per_page'))));
+        $paginator = $query->paginate(AdminRuntimeConfig::perPage($request->get('per_page')));
+        $paginator->through(fn (ExceptionLog $log): array => [
+            ...$log->toArray(),
+            'log_hint' => $this->formatLogHint($log),
+        ]);
+
+        return ApiResponse::success($paginator);
     }
 
     public function show(int $id): JsonResponse
@@ -62,10 +68,7 @@ class ExceptionLogController extends Controller
 
         return ApiResponse::success([
             ...$log->toArray(),
-            'log_hint' => __('system::monitor.log_hint', [
-                'log_path' => $this->resolveLogPath($log),
-                'trace_id' => $log->trace_id,
-            ]),
+            'log_hint' => $this->formatLogHint($log),
         ]);
     }
 
@@ -122,6 +125,14 @@ class ExceptionLogController extends Controller
         $deleted = ExceptionLog::query()->whereIn('id', $ids)->delete();
 
         return ApiResponse::success(['deleted' => $deleted], __('system::monitor.batch_deleted'));
+    }
+
+    private function formatLogHint(ExceptionLog $log): string
+    {
+        return __('system::monitor.log_hint', [
+            'log_path' => $this->resolveLogPath($log),
+            'trace_id' => $log->trace_id,
+        ]);
     }
 
     private function resolveLogPath(ExceptionLog $log): string
