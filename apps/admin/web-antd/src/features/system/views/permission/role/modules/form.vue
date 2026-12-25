@@ -161,6 +161,18 @@ const isMenuSearchEmpty = computed(
   () => matchedMenuIdSet.value !== null && matchedMenuIdSet.value.size === 0,
 );
 
+const firstVisibleNodeId = computed<number | null>(() => {
+  if (matchedMenuIdSet.value === null) {
+    return menuTree.value[0]?.id ?? null;
+  }
+  for (const node of menuTree.value) {
+    if (matchedMenuIdSet.value.has(node.id)) {
+      return node.id;
+    }
+  }
+  return null;
+});
+
 function getMenuCheckAllState(modelValue: unknown): {
   checked: boolean;
   indeterminate: boolean;
@@ -201,17 +213,18 @@ const deptCascaderOptions = computed(() =>
 function getAuthNodeClass(item: FlattenedItem<Recordable<any>>) {
   const classes: string[] = [];
   const type = item.value?.type as string | undefined;
+  const id = Number(item.value?.id);
   if (type === 'button') {
     classes.push('permission-tree-btn');
   } else if (type === 'menu') {
     classes.push('permission-tree-menu');
   } else if (type === 'catalog') {
     classes.push('permission-tree-catalog');
+    if (id === firstVisibleNodeId.value) {
+      classes.push('permission-tree-catalog--first');
+    }
   }
-  if (
-    matchedMenuIdSet.value !== null &&
-    !matchedMenuIdSet.value.has(Number(item.value?.id))
-  ) {
+  if (matchedMenuIdSet.value !== null && !matchedMenuIdSet.value.has(id)) {
     classes.push('permission-tree-node--hidden');
   }
   return classes.join(' ');
@@ -657,11 +670,6 @@ onMounted(() => {
   display: none !important;
 }
 
-/* 关键词未命中节点仅隐藏展示，不改动勾选状态 */
-.role-drawer-form :deep(.permission-tree .tree-node.permission-tree-node--hidden) {
-  display: none !important;
-}
-
 /* 去掉节点箭头与占位，层级缩进改由内容区表达，checkbox 第一列统一对齐 */
 .role-drawer-form :deep(.permission-tree .tree-node) {
   margin-left: 0 !important;
@@ -709,9 +717,7 @@ onMounted(() => {
 }
 
 .role-drawer-form
-  :deep(.permission-tree .tree-node.permission-tree-catalog:first-child),
-.role-drawer-form
-  :deep(.permission-tree .tree-node.permission-tree-catalog:first-of-type) {
+  :deep(.permission-tree .tree-node.permission-tree-catalog--first) {
   margin-top: 0 !important;
 }
 
@@ -832,6 +838,15 @@ onMounted(() => {
 
 .role-drawer-form :deep(.permission-tree--readonly button[role='checkbox'][data-state='checked'][data-disabled]) {
   @apply opacity-90;
+}
+
+/* 关键词未命中节点仅隐藏展示（置于 catalog/menu/btn 之后以覆盖其 display !important），不改动勾选状态 */
+.role-drawer-form
+  :deep(
+    .permission-tree
+      .tree-node.permission-tree-node--hidden.permission-tree-node--hidden
+  ) {
+  display: none !important;
 }
 
 </style>
