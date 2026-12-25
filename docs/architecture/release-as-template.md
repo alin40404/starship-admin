@@ -68,6 +68,7 @@ git push origin release
 - [x] `release` 上 `backend` 已去掉 core 的 path，改为 `^1.0`
 - [x] 底座模块：System + Generator + Member（path）
 - [x] `release` 已移除 Shop / Cms / GameShop 与 `packages/core`
+- [ ] 发版前已递增 `modules/System/config/system.php` 的 `version` 并更新根目录 `CHANGELOG.md`
 - [ ] `php artisan test`（FrameworkSmokeTest）通过（下游环境）
 - [ ] `GET /admin-api/ping` 可用（下游环境）
 - [ ] 前端可 `pnpm dev`
