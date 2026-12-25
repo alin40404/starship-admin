@@ -32,6 +32,8 @@ const loading = ref(false);
 const detail = ref<ExceptionLogRow | null>(null);
 const copiedKey = ref<string | null>(null);
 let copiedTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingLoad: { id: number; wasUnread: boolean } | null = null;
+let activeRequestId = 0;
 
 const exceptionTypeTag = computed(() => {
   const exceptionClass = detail.value?.exception_class;
@@ -84,11 +86,37 @@ async function copyText(text: string, key: string) {
   }
 }
 
+async function loadPendingDetail() {
+  if (!pendingLoad) {
+    return;
+  }
+  const { id, wasUnread } = pendingLoad;
+  pendingLoad = null;
+  const reqId = ++activeRequestId;
+  try {
+    const loaded = await fetchExceptionLog(id);
+    if (reqId !== activeRequestId) {
+      return;
+    }
+    detail.value = loaded;
+    if (wasUnread) {
+      emit('read');
+    }
+  } finally {
+    if (reqId === activeRequestId) {
+      loading.value = false;
+    }
+  }
+}
+
 const [Drawer, drawerApi] = useVbenDrawer({
   closeOnClickModal: true,
   showConfirmButton: false,
   onOpenChange(isOpen: boolean) {
     if (!isOpen) {
+      activeRequestId++;
+      pendingLoad = null;
+      loading.value = false;
       copiedKey.value = null;
       if (copiedTimer) {
         clearTimeout(copiedTimer);
@@ -101,21 +129,20 @@ const [Drawer, drawerApi] = useVbenDrawer({
       showConfirmButton: false,
     });
   },
+  onOpened() {
+    void loadPendingDetail();
+  },
 });
 
-async function show(id: number, preview?: ExceptionLogRow) {
-  detail.value = preview?.id === id ? preview : null;
-  loading.value = !detail.value;
+function show(id: number, preview?: ExceptionLogRow) {
+  const hasPreview = preview?.id === id;
+  detail.value = hasPreview ? preview : null;
+  loading.value = !hasPreview;
+  pendingLoad = {
+    id,
+    wasUnread: !(hasPreview && preview.is_read === 1),
+  };
   drawerApi.open();
-  try {
-    const wasUnread = !(preview?.id === id && preview.is_read === 1);
-    detail.value = await fetchExceptionLog(id);
-    if (wasUnread) {
-      emit('read');
-    }
-  } finally {
-    loading.value = false;
-  }
 }
 
 defineExpose({ open: show });

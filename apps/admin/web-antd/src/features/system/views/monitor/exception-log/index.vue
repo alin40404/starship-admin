@@ -221,6 +221,7 @@ function onBatchDelete() {
             >
               <Button
                 v-if="access.can(MONITOR_EXCEPTION_LOG_PERMISSIONS.QUERY)"
+                class="batch-btn-enable"
                 :disabled="selectedUnreadIds.length === 0"
                 @click="onMarkSelectedRead"
               >
@@ -231,7 +232,7 @@ function onBatchDelete() {
               </Button>
               <Button
                 v-if="access.can(MONITOR_EXCEPTION_LOG_PERMISSIONS.QUERY)"
-                class="ml-2"
+                class="batch-btn-disable ml-2"
                 :disabled="selectedReadIds.length === 0"
                 @click="onMarkSelectedUnread"
               >
