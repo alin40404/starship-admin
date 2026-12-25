@@ -350,7 +350,8 @@ export function buildRoleFormSchema(params: {
       controlClass: 'w-full min-w-0',
       defaultValue: [],
       fieldName: 'menu_ids',
-      formItemClass: 'col-span-full sm:col-span-2 w-full min-w-0 items-start',
+      formItemClass:
+        'role-perm-field col-span-full sm:col-span-2 w-full min-w-0 items-start',
       label: $t('permission.role.permissions'),
       modelPropName: 'modelValue',
     },

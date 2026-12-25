@@ -9,11 +9,11 @@ import type { RoleDetail, RoleRow, RoleSavePayload } from '#/features/system/api
 import { computed, defineAsyncComponent, nextTick, onMounted, reactive, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
-import { Tree, useVbenDrawer } from '@vben/common-ui';
+import { Tree, useVbenDrawer, VbenCheckbox } from '@vben/common-ui';
 import { $t } from '@vben/locales';
 import { IconifyIcon } from '@vben/icons';
 
-import { message, Spin } from 'ant-design-vue';
+import { Empty, Input, message, Spin } from 'ant-design-vue';
 
 const Cascader = defineAsyncComponent(
   () => import('ant-design-vue/es/cascader'),
@@ -57,6 +57,7 @@ const detailLoading = ref(false);
 const showFormContent = ref(false);
 const menuTree = ref<MenuTreeNode[]>([]);
 const menuReady = ref(false);
+const menuSearchText = ref('');
 const deptTree = ref<DeptNode[]>([]);
 const deptReady = ref(false);
 
@@ -105,22 +106,115 @@ function mapMenuToVbenTree(
 
 const vbenTreeData = computed(() => mapMenuToVbenTree(menuTree.value));
 
+const allMenuIds = computed<number[]>(() => {
+  const ids: number[] = [];
+  const walk = (nodes: MenuTreeNode[]) => {
+    for (const node of nodes) {
+      ids.push(node.id);
+      if (node.children?.length) {
+        walk(node.children);
+      }
+    }
+  };
+  walk(menuTree.value);
+  return ids;
+});
+
+/** 关键词筛选命中的节点 ID 集合（保留命中节点及其祖先、子孙，不改变 Tree 数据源避免丢弃未命中项勾选状态） */
+const matchedMenuIdSet = computed<Set<number> | null>(() => {
+  const kw = menuSearchText.value.trim().toLowerCase();
+  if (!kw) {
+    return null;
+  }
+  const matched = new Set<number>();
+  const collectAll = (node: MenuTreeNode) => {
+    matched.add(node.id);
+    for (const child of node.children ?? []) {
+      collectAll(child);
+    }
+  };
+  const walk = (nodes: MenuTreeNode[]): boolean => {
+    let anyMatched = false;
+    for (const node of nodes) {
+      const title = (
+        (node.title && node.title.trim()) ||
+        node.name
+      ).toLowerCase();
+      const perm = (node.permission ?? '').toLowerCase();
+      if (title.includes(kw) || perm.includes(kw)) {
+        collectAll(node);
+        anyMatched = true;
+        continue;
+      }
+      if (node.children?.length && walk(node.children)) {
+        matched.add(node.id);
+        anyMatched = true;
+      }
+    }
+    return anyMatched;
+  };
+  walk(menuTree.value);
+  return matched;
+});
+
+const isMenuSearchEmpty = computed(
+  () => matchedMenuIdSet.value !== null && matchedMenuIdSet.value.size === 0,
+);
+
+function getMenuCheckAllState(modelValue: unknown): {
+  checked: boolean;
+  indeterminate: boolean;
+} {
+  const total = allMenuIds.value.length;
+  if (total === 0) {
+    return { checked: false, indeterminate: false };
+  }
+  const selected = new Set(
+    ((modelValue as (number | string)[] | undefined) ?? []).map((v) =>
+      Number(v),
+    ),
+  );
+  let count = 0;
+  for (const id of allMenuIds.value) {
+    if (selected.has(id)) {
+      count++;
+    }
+  }
+  return {
+    checked: count === total,
+    indeterminate: count > 0 && count < total,
+  };
+}
+
+function handleToggleCheckAllMenus(slotProps: Record<string, any>) {
+  if (!canWriteRole.value || allMenuIds.value.length === 0) {
+    return;
+  }
+  const { checked } = getMenuCheckAllState(slotProps.modelValue);
+  slotProps['onUpdate:modelValue']?.(checked ? [] : [...allMenuIds.value]);
+}
+
 const deptCascaderOptions = computed(() =>
   mapDeptForTreeSelect(deptTree.value),
 );
 
 function getAuthNodeClass(item: FlattenedItem<Recordable<any>>) {
+  const classes: string[] = [];
   const type = item.value?.type as string | undefined;
   if (type === 'button') {
-    return 'permission-tree-btn';
+    classes.push('permission-tree-btn');
+  } else if (type === 'menu') {
+    classes.push('permission-tree-menu');
+  } else if (type === 'catalog') {
+    classes.push('permission-tree-catalog');
   }
-  if (type === 'menu') {
-    return 'permission-tree-menu';
+  if (
+    matchedMenuIdSet.value !== null &&
+    !matchedMenuIdSet.value.has(Number(item.value?.id))
+  ) {
+    classes.push('permission-tree-node--hidden');
   }
-  if (type === 'catalog') {
-    return 'permission-tree-catalog';
-  }
-  return '';
+  return classes.join(' ');
 }
 
 const [Form, formApi] = useVbenForm(
@@ -312,6 +406,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
     if (!isOpen) {
       showFormContent.value = false;
       detailLoading.value = false;
+      menuSearchText.value = '';
       drawerApi.setState({
         cancelText: undefined,
         loading: false,
@@ -323,6 +418,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
     const { id, isView } = resolveOpenPayload();
     editingId.value = id;
     openMode.value = isView ? 'view' : id ? 'edit' : 'create';
+    menuSearchText.value = '';
     showFormContent.value = false;
     drawerApi.setState({ loading: true });
     applyDrawerFooterState();
@@ -361,26 +457,6 @@ onMounted(() => {
   void loadMenuTree();
   void loadDeptTree();
 });
-
-/** 点击「全部」文案时同步触发工具行全选 checkbox */
-function handlePermissionTreeCheckAllClick(event: MouseEvent) {
-  if (!canWriteRole.value) return;
-
-  const target = event.target as HTMLElement | null;
-  if (!target) return;
-
-  const toolbar = target.closest(
-    '.permission-tree .container.list-none > div > .flex.size-5.flex-1.cursor-pointer',
-  );
-  if (!toolbar) return;
-
-  if (target.closest('button[role="checkbox"]')) return;
-
-  event.preventDefault();
-  event.stopPropagation();
-
-  toolbar.querySelector<HTMLButtonElement>('button[role="checkbox"]')?.click();
-}
 </script>
 
 <template>
@@ -430,9 +506,58 @@ function handlePermissionTreeCheckAllClick(event: MouseEvent) {
               'permission-tree w-full',
               { 'permission-tree--readonly': !canWriteRole },
             ]"
-            @click.capture="handlePermissionTreeCheckAllClick"
           >
+            <!-- 滚动吸顶工具栏：全选 + 关键词筛选 -->
+            <div class="role-perm-sticky-header bg-background">
+              <div
+                class="role-perm-toolbar border-border bg-background flex items-center justify-between gap-3 rounded-t border"
+              >
+                <div class="shrink-0">
+                  <VbenCheckbox
+                    :disabled="!canWriteRole || allMenuIds.length === 0"
+                    :indeterminate="
+                      getMenuCheckAllState(slotProps.modelValue).indeterminate
+                    "
+                    :model-value="
+                      getMenuCheckAllState(slotProps.modelValue).checked ||
+                      getMenuCheckAllState(slotProps.modelValue).indeterminate
+                    "
+                    @update:model-value="handleToggleCheckAllMenus(slotProps)"
+                  >
+                    <span
+                      class="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium leading-5 text-foreground"
+                    >
+                      <IconifyIcon
+                        class="text-primary size-4 shrink-0"
+                        :icon="ROLE_PERMISSION_CHECK_ALL_ICON"
+                      />
+                      <span>{{ $t('system.shared.all') }}</span>
+                    </span>
+                  </VbenCheckbox>
+                </div>
+
+                <div class="role-perm-search-wrap shrink-0">
+                  <Input
+                    v-model:value="menuSearchText"
+                    allow-clear
+                    size="small"
+                    :placeholder="
+                      $t('permission.personalPermission.searchMenuPlaceholder')
+                    "
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div
+              v-if="isMenuSearchEmpty"
+              class="border-border bg-background rounded-b border border-t-0 py-8"
+            >
+              <Empty :description="$t('common.noData')" />
+            </div>
+
             <Tree
+              v-show="!isMenuSearchEmpty"
               :tree-data="vbenTreeData"
               :check-all-icon="ROLE_PERMISSION_CHECK_ALL_ICON"
               :check-all-label="$t('system.shared.all')"
@@ -479,51 +604,62 @@ function handlePermissionTreeCheckAllClick(event: MouseEvent) {
   width: 100%;
 }
 
-/** 角色权限树：默认全展开，保留边框与顶部全选，三级层次排版 */
+/* 解除权限树所在表单项的 overflow-hidden，使工具栏 position: sticky 正常生效 */
+.role-drawer-form :deep(.role-perm-field) {
+  padding-bottom: 0 !important;
+  overflow: visible !important;
+}
+
+.role-drawer-form :deep(.role-perm-field > .flex-auto),
+.role-drawer-form :deep(.role-perm-field .overflow-hidden) {
+  overflow: visible !important;
+}
+
+/** 角色权限树：默认全展开，保留边框与顶部吸顶全选筛选栏，三级层次排版 */
 .role-drawer-form {
   --permission-tree-pl: 1rem;
 }
 
-.role-drawer-form :deep(.permission-tree .container.list-none) {
-  border-radius: 0.375rem;
+.role-drawer-form :deep(.role-perm-sticky-header) {
+  position: sticky;
+  top: -1rem;
+  z-index: 20;
+  padding-top: 0.25rem;
 }
 
-/* 工具行：保留全选/反选 checkbox，仅隐藏展开箭头并禁用展开收起点击 */
+.role-drawer-form :deep(.role-perm-toolbar) {
+  padding: 0.375rem 0.75rem 0.375rem var(--permission-tree-pl);
+}
+
+.role-drawer-form :deep(.role-perm-toolbar .flex.items-center > label) {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  margin-left: 0.375rem;
+}
+
+.role-drawer-form :deep(.role-perm-search-wrap) {
+  width: 210px;
+  max-width: 55%;
+}
+
+.role-drawer-form :deep(.permission-tree .container.list-none) {
+  padding-bottom: 0.5rem;
+  border-top: none;
+  border-radius: 0 0 0.25rem 0.25rem;
+}
+
+/* 隐藏 Tree 内置工具行（已由上方吸顶工具栏替代） */
 .role-drawer-form
   :deep(
     .permission-tree .container.list-none > div:has(> .flex.size-5.flex-1.cursor-pointer)
   ) {
-  padding: 0.375rem 0.5rem 0.375rem var(--permission-tree-pl);
-  cursor: default;
+  display: none !important;
 }
 
-.role-drawer-form
-  :deep(
-    .permission-tree
-      .container.list-none
-      > div:has(> .flex.size-5.flex-1.cursor-pointer)
-      > .flex.size-5.flex-1.cursor-pointer
-  ) {
-  display: inline-flex;
-  flex: none;
-  width: auto;
-  height: auto;
-  min-height: 1.25rem;
-  align-items: center;
-  gap: 0.375rem;
-  cursor: pointer;
-}
-
-/* 仅隐藏工具行展开箭头（首个 svg），不影响「全部」图标与 checkbox 勾选图标 */
-.role-drawer-form
-  :deep(
-    .permission-tree
-      .container.list-none
-      > div:has(> .flex.size-5.flex-1.cursor-pointer)
-      > .flex.size-5.flex-1.cursor-pointer
-      > svg:first-child
-  ) {
-  display: none;
+/* 关键词未命中节点仅隐藏展示，不改动勾选状态 */
+.role-drawer-form :deep(.permission-tree .tree-node.permission-tree-node--hidden) {
+  display: none !important;
 }
 
 /* 去掉节点箭头与占位，层级缩进改由内容区表达，checkbox 第一列统一对齐 */
@@ -573,8 +709,10 @@ function handlePermissionTreeCheckAllClick(event: MouseEvent) {
 }
 
 .role-drawer-form
-  :deep(.permission-tree .tree-node.permission-tree-catalog:first-child) {
-  margin-top: 0;
+  :deep(.permission-tree .tree-node.permission-tree-catalog:first-child),
+.role-drawer-form
+  :deep(.permission-tree .tree-node.permission-tree-catalog:first-of-type) {
+  margin-top: 0 !important;
 }
 
 .role-drawer-form :deep(.permission-tree-catalog-label) {
