@@ -17,6 +17,17 @@
   font-size: var(--plugin-form-font-size);
 }
 
+/* 原生 AntD Form 必填星号兜底：与 useVbenForm（form-label.vue）保持一致，避免 SimSun 宋体大星号 */
+.plugin-form
+  .ant-form-item-label
+  > label.ant-form-item-required:not(
+    .ant-form-item-required-mark-optional
+  )::before {
+  margin-inline-end: 2px;
+  font-family: inherit;
+  color: hsl(var(--destructive));
+}
+
 .plugin-form .ant-form-item-extra {
   font-size: calc(var(--font-size-base, 16px) * 0.75);
 }
