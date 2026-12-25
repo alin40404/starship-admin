@@ -8,7 +8,7 @@ import { useVbenDrawer } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/icons';
 import { $t } from '@vben/locales';
 
-import { message, Spin, TabPane, Tabs, Tag } from 'ant-design-vue';
+import { message, TabPane, Tabs, Tag } from 'ant-design-vue';
 
 import {
   fetchPersonalPermissionDetail,
@@ -27,11 +27,11 @@ const emits = defineEmits<{ success: [] }>();
 
 const { hasAccessByCodes } = useAccess();
 
-const loading = ref(false);
 const activeTab = ref<'deny' | 'grant'>('grant');
 const targetAdminId = ref<number | null>(null);
 const targetAdminName = ref('');
 const detail = ref<PersonalPermissionDetail | null>(null);
+let activeRequestId = 0;
 
 const grantMenuIds = ref<number[]>([]);
 const denyMenuIds = ref<number[]>([]);
@@ -77,9 +77,13 @@ const adminMetaSuffix = computed(() => {
 });
 
 async function loadDetail(adminId: number) {
-  loading.value = true;
+  const reqId = ++activeRequestId;
+  drawerApi.setState({ loading: true });
   try {
     const res = await fetchPersonalPermissionDetail(adminId);
+    if (reqId !== activeRequestId) {
+      return;
+    }
     detail.value = res;
     grantMenuIds.value = [...res.grant_menu_ids];
     denyMenuIds.value = [...res.deny_menu_ids];
@@ -89,9 +93,13 @@ async function loadDetail(adminId: number) {
       targetAdminName.value = displayName;
     }
   } catch {
-    drawerApi.close();
+    if (reqId === activeRequestId) {
+      drawerApi.close();
+    }
   } finally {
-    loading.value = false;
+    if (reqId === activeRequestId) {
+      drawerApi.setState({ loading: false });
+    }
   }
 }
 
@@ -117,15 +125,16 @@ const [Drawer, drawerApi] = useVbenDrawer({
 
   onOpenChange(isOpen: boolean) {
     if (!isOpen) {
+      activeRequestId++;
       detail.value = null;
       grantMenuIds.value = [];
       denyMenuIds.value = [];
       activeTab.value = 'grant';
       targetAdminId.value = null;
       targetAdminName.value = '';
-      loading.value = false;
       drawerApi.setState({
         cancelText: undefined,
+        loading: false,
         showConfirmButton: true,
       });
       return;
@@ -134,10 +143,12 @@ const [Drawer, drawerApi] = useVbenDrawer({
     const payload = drawerApi.getData<PersonalPermissionDrawerPayload>();
     targetAdminId.value = payload?.adminId ?? null;
     targetAdminName.value = payload?.adminName ?? '';
+    detail.value = null;
     activeTab.value = 'grant';
 
     drawerApi.setState({
       cancelText: canConfig.value ? undefined : $t('system.shared.close'),
+      loading: Boolean(targetAdminId.value),
       showConfirmButton: canConfig.value,
     });
   },
@@ -152,8 +163,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
 
 <template>
   <Drawer :title="drawerTitle" class="max-w-[720px] w-[92vw]">
-    <Spin :spinning="loading" wrapper-class-name="w-full">
-      <div class="personal-perm-drawer space-y-4">
+    <div v-if="detail" class="personal-perm-drawer space-y-4">
         <!-- 管理员与角色信息概览（对齐本地表单垂直标签风格） -->
         <div
           class="border-border bg-muted/25 rounded border px-4 py-3"
@@ -295,8 +305,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
             </p>
           </template>
         </PermissionTree>
-      </div>
-    </Spin>
+    </div>
   </Drawer>
 </template>
 
