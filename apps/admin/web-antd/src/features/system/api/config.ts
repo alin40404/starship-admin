@@ -14,6 +14,7 @@ export interface ConfigRow {
 export interface ConfigListResult {
   list: ConfigRow[];
   grouped: Record<string, ConfigRow[]>;
+  base_version?: string;
 }
 
 export interface ConfigUpsertItem {

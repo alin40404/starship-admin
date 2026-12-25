@@ -51,11 +51,11 @@ class ConfigSeeder extends Seeder
             [
                 'key' => 'site.version',
                 'name' => '版本号',
-                'value' => SiteConfig::baseVersion(),
+                'value' => '1.0.0',
                 'group_name' => 'basic',
                 'type' => 'string',
                 'sort' => 50,
-                'remark' => '',
+                'remark' => '当前业务系统版本号，如：1.0.0',
             ],
             [
                 'key' => 'site.timezone',

@@ -48,20 +48,14 @@ class ConfigController extends Controller
             $query->where('group_name', $group);
         }
 
-        $rows = $query->get()->map(function (Setting $row) {
-            if ($row->key === SiteConfig::KEY_VERSION) {
-                $row->value = SiteConfig::baseVersion();
-                $row->remark = '';
-            }
-
-            return $row;
-        });
+        $rows = $query->get();
 
         $grouped = $rows->groupBy('group_name')->map(fn ($items) => $items->values());
 
         return ApiResponse::success([
             'list' => $rows,
             'grouped' => $grouped,
+            'base_version' => SiteConfig::baseVersion(),
         ]);
     }
 
@@ -98,11 +92,6 @@ class ConfigController extends Controller
                 })
                 ->filter(fn ($value) => $value !== null)
                 ->all();
-
-            // 底座版本以配置文件为准，忽略前端提交值
-            if ($key === SiteConfig::KEY_VERSION) {
-                $payload['value'] = SiteConfig::baseVersion();
-            }
 
             Setting::query()->updateOrCreate(
                 ['key' => $key],
