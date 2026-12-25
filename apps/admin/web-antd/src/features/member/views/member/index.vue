@@ -140,7 +140,7 @@ function onRefresh() {
 
 async function onDelete(row: MemberRow) {
   Modal.confirm({
-    content: `确认删除会员「${row.username}」？`,
+    content: $t('member.deleteConfirm', [row.username]),
     okText: $t('common.delete'),
     okType: 'danger',
     cancelText: $t('common.cancel'),
@@ -160,7 +160,7 @@ function onBatchDelete() {
     return;
   }
   Modal.confirm({
-    content: `确认批量删除选中的 ${ids.length} 个会员？`,
+    content: $t('member.batchDeleteConfirm', [ids.length]),
     okText: $t('common.delete'),
     okType: 'danger',
     cancelText: $t('common.cancel'),
@@ -185,7 +185,7 @@ function onBatchUpdateStatus(status: 0 | 1) {
       ? $t('system.shared.status.enable')
       : $t('system.shared.status.disable');
   Modal.confirm({
-    content: `确认将选中的 ${ids.length} 个会员设为「${label}」？`,
+    content: $t('member.batchStatusConfirm', [ids.length, label]),
     okText: $t('common.confirm'),
     cancelText: $t('common.cancel'),
     title: $t('system.shared.batchSet', [label]),
@@ -241,7 +241,7 @@ function onBatchUpdateStatus(status: 0 | 1) {
           @click="onCreate"
         >
           <Plus class="size-4" />
-          新增会员
+          {{ $t('member.createAction') }}
         </Button>
       </template>
     </CrudView>

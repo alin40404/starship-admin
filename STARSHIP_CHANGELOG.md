@@ -2,6 +2,13 @@
 
 本文件记录 **Starship Admin** 底座的版本变更。版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.3.2] — 2026-12-25
+
+### Added
+
+- 补齐会员中心管理端中英文多语言（新增 `member.json` 语言包、`MemberCenter` / `MemberList` 菜单翻译，替换列表、表单与弹窗硬编码中文）
+- 新增 `.cursor/rules/admin-i18n.mdc` 后台与模块多语言开发规范
+
 ## [1.3.1] — 2026-12-25
 
 ### Changed

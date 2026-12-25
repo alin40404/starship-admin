@@ -1,0 +1,18 @@
+{
+  "entity": "Member",
+  "createTitle": "Create Member",
+  "editTitle": "Edit Member",
+  "createAction": "Create Member",
+  "username": "Username",
+  "password": "Password",
+  "passwordKeepEmpty": "Leave empty to keep current password",
+  "nickname": "Nickname",
+  "email": "Email",
+  "mobile": "Mobile",
+  "lastLoginAt": "Last Login",
+  "createdAt": "Created At",
+  "searchKeyword": "Search username / nickname / mobile / email",
+  "deleteConfirm": "Delete member \"{0}\"?",
+  "batchDeleteConfirm": "Delete {0} selected member(s)?",
+  "batchStatusConfirm": "Set {0} selected member(s) to \"{1}\"?"
+}

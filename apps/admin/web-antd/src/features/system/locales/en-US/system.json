@@ -42,6 +42,8 @@
         "InboxCenter": "Inbox",
         "QuickEntry": "Quick Entry",
         "Favorites": "Favorites",
+        "MemberCenter": "Member Center",
+        "MemberList": "Members",
         "Access": "Access Control",
         "MenuMgmt": "Menus",
         "RoleMgmt": "Roles",

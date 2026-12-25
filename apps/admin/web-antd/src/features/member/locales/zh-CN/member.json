@@ -1,0 +1,18 @@
+{
+  "entity": "会员",
+  "createTitle": "新增会员",
+  "editTitle": "编辑会员",
+  "createAction": "新增会员",
+  "username": "用户名",
+  "password": "密码",
+  "passwordKeepEmpty": "留空不改",
+  "nickname": "昵称",
+  "email": "邮箱",
+  "mobile": "手机号",
+  "lastLoginAt": "最后登录",
+  "createdAt": "创建时间",
+  "searchKeyword": "搜索用户名/昵称/手机/邮箱",
+  "deleteConfirm": "确认删除会员「{0}」？",
+  "batchDeleteConfirm": "确认批量删除选中的 {0} 个会员？",
+  "batchStatusConfirm": "确认将选中的 {0} 个会员设为「{1}」？"
+}

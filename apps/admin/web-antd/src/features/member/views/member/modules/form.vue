@@ -32,7 +32,7 @@ const [Form, formApi] = useVbenForm({
 });
 
 const formTitle = computed(() =>
-  editingId.value ? '编辑会员' : '新增会员',
+  editingId.value ? $t('member.editTitle') : $t('member.createTitle'),
 );
 
 type PopupApi = {
