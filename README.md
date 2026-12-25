@@ -101,7 +101,78 @@ php artisan starship:module:make Demo
 
 模块 / 插件约定见下文「模块目录规范」「插件机制」；更细规范见文末「文档索引」（指向开发仓 `master`）。
 
-### 1.4 参与框架开发（`master`）
+### 1.4 同步底座更新（`release`）
+
+基于 `release` 分支创建的下游业务项目，可通过配置上游仓库（`upstream`）持续同步 Starship Admin 底座的功能迭代与缺陷修复，同时保留项目自有的业务模块与品牌定制。
+
+#### 升级前准备
+
+1. 确保当前业务仓库工作区干净（`git status` 无未提交改动）。
+2. 建议基于当前开发分支新建同步分支（如 `git checkout -b chore/sync-starship`），验证无误后再合并回主分支。
+
+#### 步骤 1：配置上游仓库（仅首次同步需要）
+
+在业务项目根目录添加 Starship Admin 官方仓库为 `upstream`：
+
+```bash
+# Gitee（推荐国内环境）
+git remote add upstream git@gitee.com:allanchan004/starship-admin.git
+
+# 或 GitHub
+git remote add upstream https://github.com/alin40404/starship-admin.git
+```
+
+> **说明**：若你的业务项目是通过重新执行 `git init` 创建的（未保留 `starship-admin` 的原始提交历史），在首次 `git pull upstream release` 前需先建立一次合并基线（仅执行一次；执行前请确认当前底座代码已与目标 `release` 版本一致）：
+>
+> ```bash
+> git fetch upstream release
+> git merge upstream/release --allow-unrelated-histories -s ours -m "chore: 建立与 starship-admin release 的同步基线"
+> ```
+
+#### 步骤 2：拉取并合并最新底座版本
+
+在业务项目根目录执行以下命令，即可拉取自上次同步以来的全部底座更新（支持跨多个版本一次性合并）：
+
+```bash
+git pull upstream release
+```
+
+本次更新的具体变更记录可查阅仓库根目录的 [STARSHIP_CHANGELOG.md](./STARSHIP_CHANGELOG.md)，当前底座版本号以 `modules/System/config/system.php` 中的 `version` 为准。
+
+#### 步骤 3：解决合并冲突（如有）
+
+正常情况下，业务自有模块（`modules/<YourModule>`）与插件不会与底座产生冲突。如个别定制文件出现冲突（例如 `README.md`、`apps/admin/web-antd/src/layouts/basic.vue` 等）：
+
+1. 保留业务项目的品牌与定制逻辑，同时合入底座新增的功能代码；
+2. 解决全部冲突后执行提交完成合并：
+
+```bash
+git add .
+git commit
+```
+
+#### 步骤 4：更新依赖与执行迁移
+
+根据 [STARSHIP_CHANGELOG.md](./STARSHIP_CHANGELOG.md) 中的变更说明，按需更新前后端依赖并执行数据库迁移：
+
+```bash
+# 后端：若涉及内核包升级或新增数据库迁移
+cd backend
+composer update starship-admin/core   # 仅内核包有新版本时执行
+php artisan migrate
+php artisan optimize:clear
+
+# 前端：若涉及新增或升级前端依赖
+cd ../apps/admin
+pnpm install
+```
+
+#### 步骤 5：回归验证与推送
+
+1. 启动前后端服务，确认登录、菜单权限、核心业务页面及本次底座新增功能运行正常；
+2. 确认无误后推送至业务项目远端仓库（`git push origin master`）。
+
+### 1.5 参与框架开发（`master`）
 
 ```bash
 git clone https://github.com/alin40404/starship-admin.git starship-admin
@@ -117,7 +188,7 @@ cd ../apps/admin && pnpm install && pnpm dev:antd
 - 发 Packagist 见 [packagist.md](https://github.com/alin40404/starship-admin/blob/master/docs/architecture/packagist.md)
 - 刷新对外模板见 [release-as-template.md](https://github.com/alin40404/starship-admin/blob/master/docs/architecture/release-as-template.md)
 
-### 1.5 分支速查
+### 1.6 分支速查
 
 | 分支 | 用途 |
 |------|------|

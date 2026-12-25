@@ -27,6 +27,12 @@ function createEmptyCategoryStats(): InboxCategoryStats {
   };
 }
 
+interface CategoryCacheEntry {
+  hasMore: boolean;
+  items: InboxMessageRow[];
+  page: number;
+}
+
 export const useInboxStore = defineStore('inbox', () => {
   const unreadCount = ref(0);
   const categoryStats = ref<InboxCategoryStats>(createEmptyCategoryStats());
@@ -38,18 +44,28 @@ export const useInboxStore = defineStore('inbox', () => {
   const activeCategory = ref(INBOX_ALL_CATEGORY_KEY);
   const visibleCategories = ref<InboxCategory[]>([]);
   const listVersion = ref(0);
+  const categoryCache = new Map<string, CategoryCacheEntry>();
+  let fetchSeq = 0;
 
   function notifyListChanged() {
     listVersion.value += 1;
   }
 
-  function resolveCategoryParam() {
-    return activeCategory.value === INBOX_ALL_CATEGORY_KEY
-      ? undefined
-      : activeCategory.value;
+  function resolveCategoryParam(category = activeCategory.value) {
+    return category === INBOX_ALL_CATEGORY_KEY ? undefined : category;
+  }
+
+  function writeCache(category: string, entry: CategoryCacheEntry) {
+    categoryCache.set(category, {
+      hasMore: entry.hasMore,
+      items: entry.items,
+      page: entry.page,
+    });
   }
 
   function reset() {
+    fetchSeq += 1;
+    categoryCache.clear();
     unreadCount.value = 0;
     categoryStats.value = createEmptyCategoryStats();
     recentMessages.value = [];
@@ -66,7 +82,9 @@ export const useInboxStore = defineStore('inbox', () => {
   }
 
   async function refresh() {
-    loading.value = true;
+    const seq = ++fetchSeq;
+    const targetCategory = activeCategory.value;
+    loading.value = recentMessages.value.length === 0;
     try {
       const [countResult, stats, settings, pageResult] = await Promise.all([
         fetchInboxUnreadCount(),
@@ -75,23 +93,37 @@ export const useInboxStore = defineStore('inbox', () => {
         fetchInboxMessagePage({
           page: 1,
           per_page: NOTIFICATION_PAGE_SIZE,
-          category: resolveCategoryParam(),
+          category: resolveCategoryParam(targetCategory),
         }),
       ]);
+      if (seq !== fetchSeq) {
+        return;
+      }
+      categoryCache.clear();
       unreadCount.value = countResult.count;
       categoryStats.value = stats;
       visibleCategories.value = settings.visible_categories;
-      activeCategory.value = normalizeInboxCategoryFilter(
-        activeCategory.value,
+      const normalizedCategory = normalizeInboxCategoryFilter(
+        targetCategory,
         visibleCategories.value,
       );
+      activeCategory.value = normalizedCategory;
       recentMessages.value = pageResult.data;
       hasMore.value = pageResult.current_page < pageResult.last_page;
       page.value = 1;
+      writeCache(normalizedCategory, {
+        hasMore: hasMore.value,
+        items: pageResult.data,
+        page: 1,
+      });
     } catch {
-      reset();
+      if (seq === fetchSeq) {
+        reset();
+      }
     } finally {
-      loading.value = false;
+      if (seq === fetchSeq) {
+        loading.value = false;
+      }
     }
   }
 
@@ -100,17 +132,27 @@ export const useInboxStore = defineStore('inbox', () => {
       return;
     }
 
+    const targetCategory = activeCategory.value;
+    const seq = fetchSeq;
     loadingMore.value = true;
     try {
       const nextPage = page.value + 1;
       const pageResult = await fetchInboxMessagePage({
         page: nextPage,
         per_page: NOTIFICATION_PAGE_SIZE,
-        category: resolveCategoryParam(),
+        category: resolveCategoryParam(targetCategory),
       });
+      if (seq !== fetchSeq || activeCategory.value !== targetCategory) {
+        return;
+      }
       recentMessages.value = [...recentMessages.value, ...pageResult.data];
       hasMore.value = pageResult.current_page < pageResult.last_page;
       page.value = nextPage;
+      writeCache(targetCategory, {
+        hasMore: hasMore.value,
+        items: recentMessages.value,
+        page: nextPage,
+      });
     } catch {
       // ignore
     } finally {
@@ -127,7 +169,50 @@ export const useInboxStore = defineStore('inbox', () => {
       return;
     }
     activeCategory.value = nextCategory;
-    await refresh();
+    const seq = ++fetchSeq;
+    const cached = categoryCache.get(nextCategory);
+
+    if (cached) {
+      // 命中缓存：0ms 立即切换，后台静默刷新第 1 页
+      recentMessages.value = cached.items;
+      hasMore.value = cached.hasMore;
+      page.value = cached.page;
+      loading.value = false;
+    } else {
+      // 首次切入该分类：清空旧分类内容并展示轻量 loading，仅请求 1 个列表接口
+      recentMessages.value = [];
+      hasMore.value = false;
+      page.value = 1;
+      loading.value = true;
+    }
+
+    try {
+      const pageResult = await fetchInboxMessagePage({
+        page: 1,
+        per_page: NOTIFICATION_PAGE_SIZE,
+        category: resolveCategoryParam(nextCategory),
+      });
+      if (seq !== fetchSeq || activeCategory.value !== nextCategory) {
+        return;
+      }
+      // 若命中缓存且用户此前已翻到第 2 页以上，仅在停留在第 1 页时覆盖列表，避免打断滚动
+      if (!cached || page.value === 1) {
+        recentMessages.value = pageResult.data;
+        hasMore.value = pageResult.current_page < pageResult.last_page;
+        page.value = 1;
+        writeCache(nextCategory, {
+          hasMore: hasMore.value,
+          items: pageResult.data,
+          page: 1,
+        });
+      }
+    } catch {
+      // ignore
+    } finally {
+      if (seq === fetchSeq) {
+        loading.value = false;
+      }
+    }
   }
 
   async function refreshCounts() {
@@ -145,6 +230,12 @@ export const useInboxStore = defineStore('inbox', () => {
 
   async function removeMessage(id: number) {
     recentMessages.value = recentMessages.value.filter((item) => item.id !== id);
+    for (const [key, entry] of categoryCache.entries()) {
+      categoryCache.set(key, {
+        ...entry,
+        items: entry.items.filter((item) => item.id !== id),
+      });
+    }
     notifyListChanged();
     await refreshCounts();
   }
@@ -153,6 +244,12 @@ export const useInboxStore = defineStore('inbox', () => {
     const target = recentMessages.value.find((item) => item.id === id);
     if (target) {
       target.is_read = 1;
+    }
+    for (const entry of categoryCache.values()) {
+      const cachedItem = entry.items.find((item) => item.id === id);
+      if (cachedItem) {
+        cachedItem.is_read = 1;
+      }
     }
     notifyListChanged();
     await refreshCounts();

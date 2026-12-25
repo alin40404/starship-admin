@@ -18,6 +18,7 @@ const props = withDefaults(
     displayCount?: string;
     fullscreen?: boolean;
     hasMore?: boolean;
+    loading?: boolean;
     loadingMore?: boolean;
     notifications?: NotificationItem[];
     showClose?: boolean;
@@ -29,6 +30,7 @@ const props = withDefaults(
     displayCount: '',
     fullscreen: false,
     hasMore: false,
+    loading: false,
     loadingMore: false,
     notifications: () => [],
     showClose: false,
@@ -171,7 +173,16 @@ function showCategoryIcon(item: NotificationItem) {
     </div>
 
     <div
-      v-if="notifications.length > 0"
+      v-if="loading && notifications.length === 0"
+      class="flex-center w-full flex-1 gap-2 text-xs text-muted-foreground"
+      :class="fullscreen ? '' : 'min-h-37.5'"
+    >
+      <IconifyIcon class="size-4 animate-spin" icon="lucide:loader-2" />
+      <span>{{ $t('common.loading') }}</span>
+    </div>
+
+    <div
+      v-else-if="notifications.length > 0"
       class="notification-list-scroll notification-scrollbar min-h-0 flex-1 overflow-y-auto"
       :class="fullscreen ? '' : 'max-h-90'"
       @scroll="handleListScroll"

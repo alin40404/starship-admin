@@ -101,7 +101,78 @@ Then:
 
 See module/plugin sections below; detailed guides are in the Documentation index (links to the `master` develop repo).
 
-### 1.4 Contribute to the framework (`master`)
+### 1.4 Sync base updates (`release`)
+
+Downstream business projects created from the `release` branch can continuously pull Starship Admin base improvements and bug fixes via an `upstream` remote while preserving their own business modules and branding customizations.
+
+#### Before you start
+
+1. Ensure your working tree is clean (`git status` reports no uncommitted changes).
+2. Create a dedicated sync branch (e.g., `git checkout -b chore/sync-starship`) and merge back to your main branch after verification.
+
+#### Step 1: Add the upstream remote (one-time setup)
+
+Add the official Starship Admin repository as `upstream` at your project root:
+
+```bash
+# GitHub
+git remote add upstream https://github.com/alin40404/starship-admin.git
+
+# Or Gitee
+git remote add upstream git@gitee.com:allanchan004/starship-admin.git
+```
+
+> **Note**: If your project was initialized with a fresh `git init` (without keeping the original `starship-admin` commit history), establish a one-time merge baseline before your first `git pull upstream release` (ensure your base code already matches the target `release` version first):
+>
+> ```bash
+> git fetch upstream release
+> git merge upstream/release --allow-unrelated-histories -s ours -m "chore: establish sync baseline with starship-admin release"
+> ```
+
+#### Step 2: Pull and merge the latest base release
+
+Run the following command at your project root to pull all base updates since your last sync (works across multiple versions at once):
+
+```bash
+git pull upstream release
+```
+
+See [STARSHIP_CHANGELOG.md](./STARSHIP_CHANGELOG.md) at the repository root for release details. The current base version is defined in `modules/System/config/system.php` (`version`).
+
+#### Step 3: Resolve merge conflicts (if any)
+
+Your own business modules (`modules/<YourModule>`) and plugins will not normally conflict with the base. If customized files conflict (such as `README.md` or `apps/admin/web-antd/src/layouts/basic.vue`):
+
+1. Keep your project's branding and business customizations while incorporating the new base changes;
+2. Stage and commit to finish the merge:
+
+```bash
+git add .
+git commit
+```
+
+#### Step 4: Update dependencies and run migrations
+
+Based on the changes listed in [STARSHIP_CHANGELOG.md](./STARSHIP_CHANGELOG.md), update backend/frontend dependencies and run migrations as needed:
+
+```bash
+# Backend: if core package or database migrations were updated
+cd backend
+composer update starship-admin/core   # Only needed when the core package has a new release
+php artisan migrate
+php artisan optimize:clear
+
+# Frontend: if new or updated packages were added
+cd ../apps/admin
+pnpm install
+```
+
+#### Step 5: Verify and push
+
+1. Start the backend and frontend services, and verify login, menus/permissions, core business pages, and the newly synced base features;
+2. Push to your project's remote repository (`git push origin master`).
+
+### 1.5 Contribute to the framework (`master`)
 
 ```bash
 git clone https://github.com/alin40404/starship-admin.git starship-admin
@@ -117,7 +188,7 @@ cd ../apps/admin && pnpm install && pnpm dev:antd
 - Publish to Packagist: [packagist.md](https://github.com/alin40404/starship-admin/blob/master/docs/architecture/packagist.md)
 - Refresh the public template: [release-as-template.md](https://github.com/alin40404/starship-admin/blob/master/docs/architecture/release-as-template.md)
 
-### 1.5 Branch cheat sheet
+### 1.6 Branch cheat sheet
 
 | Branch | Purpose |
 |--------|---------|

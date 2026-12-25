@@ -53,6 +53,7 @@ const {
   activeCategory,
   categoryStats,
   hasMore,
+  loading: inboxLoading,
   loadingMore,
   recentMessages,
   unreadCount,
@@ -383,6 +384,7 @@ watch(
         :count="unreadCount"
         :dot="showDot"
         :has-more="hasMore"
+        :loading="inboxLoading"
         :loading-more="loadingMore"
         :notifications="notifications"
         @category-change="handleNotificationCategoryChange"

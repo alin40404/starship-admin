@@ -43,6 +43,10 @@ interface Props {
    */
   notifications?: NotificationItem[];
   /**
+   * 是否正在首次加载当前分类
+   */
+  loading?: boolean;
+  /**
    * 是否正在加载更多
    */
   loadingMore?: boolean;
@@ -56,6 +60,7 @@ const props = withDefaults(defineProps<Props>(), {
   categoryTabs: () => [],
   dot: false,
   hasMore: false,
+  loading: false,
   notifications: () => [],
   loadingMore: false,
 });
@@ -244,6 +249,7 @@ const panelBindings = computed(() => ({
   count: props.count,
   displayCount: displayCount.value,
   hasMore: props.hasMore,
+  loading: props.loading,
   loadingMore: props.loadingMore,
   notifications: props.notifications,
 }));
