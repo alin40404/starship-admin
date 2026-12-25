@@ -4,13 +4,14 @@ import type {
   PersonalPermissionOptionRow,
 } from '#/features/system/api/personal-permission';
 
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 
 import { useVbenModal } from '@vben/common-ui';
 import { $t } from '@vben/locales';
 
-import { Alert, Form, message, Select, Spin, Tag } from 'ant-design-vue';
+import { Alert, message, Select, Spin, Tag } from 'ant-design-vue';
 
+import { useVbenForm, z } from '#/adapter/form';
 import {
   copyPersonalPermissions,
   fetchPersonalPermissionOptions,
@@ -96,24 +97,81 @@ const targetOptions = computed(() =>
   sourceOptions.value.filter((item) => item.id !== sourceAdminId.value),
 );
 
-// 切换来源账号时自动从目标账号中排除该来源账号
-watch(sourceAdminId, (nextSource) => {
-  if (nextSource && targetAdminIds.value.includes(nextSource)) {
-    targetAdminIds.value = targetAdminIds.value.filter(
-      (id) => id !== nextSource,
-    );
-  }
+const [Form, formApi] = useVbenForm({
+  commonConfig: {
+    componentProps: {
+      class: 'w-full',
+    },
+    labelClass: 'justify-start',
+  },
+  layout: 'vertical',
+  schema: [
+    {
+      component: 'Select',
+      defaultValue: undefined,
+      fieldName: 'source_admin_id',
+      label: $t('permission.personalPermission.sourceAdmin'),
+      modelPropName: 'modelValue',
+      rules: 'selectRequired',
+    },
+    {
+      component: 'Select',
+      defaultValue: [],
+      fieldName: 'target_admin_ids',
+      formItemClass: 'pb-5',
+      label: $t('permission.personalPermission.targetAdmins'),
+      modelPropName: 'modelValue',
+      rules: z
+        .array(z.number())
+        .min(1, $t('permission.personalPermission.targetRequired')),
+    },
+  ],
+  showDefaultActions: false,
+  wrapperClass: 'grid-cols-1',
 });
+
+function handleSourceChange(
+  value: number | undefined,
+  onUpdate?: (val: unknown) => void,
+) {
+  sourceAdminId.value = value;
+  onUpdate?.(value);
+  // 切换来源账号时自动从目标账号中排除该来源账号
+  if (value && targetAdminIds.value.includes(value)) {
+    const nextTargets = targetAdminIds.value.filter((id) => id !== value);
+    targetAdminIds.value = nextTargets;
+    void formApi.setFieldValue('target_admin_ids', nextTargets);
+  }
+}
+
+function handleTargetsChange(
+  value: number[] | undefined,
+  onUpdate?: (val: unknown) => void,
+) {
+  const next = Array.isArray(value) ? value : [];
+  targetAdminIds.value = next;
+  onUpdate?.(next);
+}
 
 const [Modal, modalApi] = useVbenModal({
   destroyOnClose: true,
   async onConfirm() {
-    if (!sourceAdminId.value) {
+    const { valid } = await formApi.validate();
+    if (!valid) {
+      return;
+    }
+
+    const values = (await formApi.getValues()) as {
+      source_admin_id?: number;
+      target_admin_ids?: number[];
+    };
+    const sourceId = values.source_admin_id;
+    if (!sourceId) {
       message.warning($t('permission.personalPermission.sourceRequired'));
       return;
     }
-    const cleanTargets = targetAdminIds.value.filter(
-      (id) => id > 0 && id !== sourceAdminId.value,
+    const cleanTargets = (values.target_admin_ids ?? []).filter(
+      (id) => id > 0 && id !== sourceId,
     );
     if (cleanTargets.length === 0) {
       message.warning($t('permission.personalPermission.targetRequired'));
@@ -123,7 +181,7 @@ const [Modal, modalApi] = useVbenModal({
     modalApi.lock();
     try {
       const res = await copyPersonalPermissions({
-        source_admin_id: sourceAdminId.value,
+        source_admin_id: sourceId,
         target_admin_ids: cleanTargets,
       });
       message.success(
@@ -138,7 +196,7 @@ const [Modal, modalApi] = useVbenModal({
     }
   },
 
-  onOpenChange(isOpen: boolean) {
+  async onOpenChange(isOpen: boolean) {
     if (!isOpen) {
       sourceAdminId.value = undefined;
       targetAdminIds.value = [];
@@ -179,6 +237,13 @@ const [Modal, modalApi] = useVbenModal({
       targetAdminIds.value = [];
     }
 
+    await nextTick();
+    await formApi.resetForm();
+    await formApi.setValues({
+      source_admin_id: sourceAdminId.value,
+      target_admin_ids: targetAdminIds.value,
+    });
+
     void loadOptions('');
   },
 });
@@ -196,13 +261,9 @@ const [Modal, modalApi] = useVbenModal({
         type="info"
       />
 
-      <Form class="plugin-form copy-perm-form" layout="vertical">
-        <Form.Item
-          :label="$t('permission.personalPermission.sourceAdmin')"
-          required
-        >
+      <Form class="copy-perm-form">
+        <template #source_admin_id="slotProps">
           <Select
-            v-model:value="sourceAdminId"
             allow-clear
             class="w-full"
             :filter-option="false"
@@ -211,7 +272,15 @@ const [Modal, modalApi] = useVbenModal({
               $t('permission.personalPermission.sourceAdminPlaceholder')
             "
             show-search
+            :value="(slotProps.modelValue as number | undefined) || undefined"
             @search="handleSearch"
+            @update:value="
+              (val) =>
+                handleSourceChange(
+                  val as number | undefined,
+                  slotProps['onUpdate:modelValue'],
+                )
+            "
           >
             <template v-if="searchLoading" #notFoundContent>
               <Spin size="small" />
@@ -242,15 +311,10 @@ const [Modal, modalApi] = useVbenModal({
               </div>
             </Select.Option>
           </Select>
-        </Form.Item>
+        </template>
 
-        <Form.Item
-          class="mb-0"
-          :label="$t('permission.personalPermission.targetAdmins')"
-          required
-        >
+        <template #target_admin_ids="slotProps">
           <Select
-            v-model:value="targetAdminIds"
             allow-clear
             class="w-full"
             :filter-option="false"
@@ -260,7 +324,15 @@ const [Modal, modalApi] = useVbenModal({
               $t('permission.personalPermission.targetAdminsPlaceholder')
             "
             show-search
+            :value="(slotProps.modelValue as number[] | undefined) ?? []"
             @search="handleSearch"
+            @update:value="
+              (val) =>
+                handleTargetsChange(
+                  val as number[] | undefined,
+                  slotProps['onUpdate:modelValue'],
+                )
+            "
           >
             <template v-if="searchLoading" #notFoundContent>
               <Spin size="small" />
@@ -291,7 +363,7 @@ const [Modal, modalApi] = useVbenModal({
               </div>
             </Select.Option>
           </Select>
-        </Form.Item>
+        </template>
       </Form>
     </div>
   </Modal>
@@ -299,18 +371,6 @@ const [Modal, modalApi] = useVbenModal({
 
 <style scoped>
 .copy-perm-wrap :deep(.ant-alert) {
-  margin-bottom: 16px !important;
-}
-
-.copy-perm-wrap :deep(.ant-form-item) {
-  margin-bottom: 16px !important;
-}
-
-.copy-perm-wrap :deep(.ant-form-item:last-child) {
-  margin-bottom: 0 !important;
-}
-
-.copy-perm-wrap :deep(.ant-form-item-label) {
-  padding: 0 0 4px !important;
+  margin-bottom: 10px !important;
 }
 </style>

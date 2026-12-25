@@ -1,0 +1,42 @@
+---
+description: Admin 后台表单统一使用 useVbenForm，保持必填星号、标签样式与校验体验一致
+alwaysApply: true
+---
+
+# Admin 表单与必填星号规范
+
+- Admin 后台的表单（含 Modal、Drawer 内表单）**统一使用 `#/adapter/form` 提供的 `useVbenForm`**，确保标签字号、必填星号、间距及字段级校验提示全站一致
+- **禁止**在业务表单中直接使用 Ant Design Vue 原生 `<Form>` + `<Form.Item required>`
+  - AntD 原生 `Form.Item` 的必填星号使用 `SimSun`（宋体）伪元素、固定红色 `#ff4d4f`、`4px` 间距，与 `useVbenForm`（`<span class="mr-0.5 text-destructive">*</span>`）视觉不一致，且缺少统一的字段下方校验提示
+- 需要自定义控件（如带 Tag 的远程搜索 `Select`、权限树、`Cascader` 等）时：仍使用 `useVbenForm`，在 `schema` 中配置 `rules`（单选下拉框优先用 `'selectRequired'`，避免 `z.number()` 被自动推导出默认值 `0`），通过具名插槽 `#fieldName="slotProps"` 渲染自定义控件
+- 仅动态字段驱动的插件/系统配置页等极少数场景允许使用原生 AntD `<Form class="plugin-form">`，且必须挂载 `plugin-form` 类（由 `styles/plugin-form.css` 统一兜底星号字体、颜色与间距）
+
+## 正确写法
+
+```ts
+import { useVbenForm } from '#/adapter/form';
+
+const [Form, formApi] = useVbenForm({
+  layout: 'vertical',
+  showDefaultActions: false,
+  schema: [
+    {
+      component: 'Select',
+      defaultValue: undefined,
+      fieldName: 'source_admin_id',
+      label: $t('permission.personalPermission.sourceAdmin'),
+      modelPropName: 'modelValue',
+      rules: 'selectRequired',
+    },
+  ],
+});
+```
+
+```vue
+<!-- ❌ 业务表单不要直接用原生 AntD Form.Item required -->
+<Form layout="vertical">
+  <Form.Item label="来源账号" required>
+    <Select v-model:value="sourceAdminId" />
+  </Form.Item>
+</Form>
+```
