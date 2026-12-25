@@ -45,8 +45,14 @@
   },
   "detail": {
     "title": "Message Detail",
-    "content": "Content",
+    "content": "Message Content",
     "link": "Quick Action",
-    "openLink": "Go Now"
+    "openLink": "Go Now",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Copy failed",
+    "prev": "Previous",
+    "next": "Next",
+    "backToNotifications": "Back to Notifications"
   }
 }

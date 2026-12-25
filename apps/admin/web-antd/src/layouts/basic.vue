@@ -60,6 +60,7 @@ const {
 } = storeToRefs(inboxStore);
 
 const detailDrawerRef = ref<InstanceType<typeof DetailDrawer>>();
+const notificationRef = ref<InstanceType<typeof Notification>>();
 
 const router = useRouter();
 const userStore = useUserStore();
@@ -290,16 +291,25 @@ async function handleMakeAll() {
   }
 }
 
+function markNotificationRowReadIfNeeded(row: InboxMessageRow) {
+  if (row.is_read === 0) {
+    row.is_read = 1;
+    void markInboxMessageRead(row.id).then(() => inboxStore.refresh());
+  }
+}
+
 function handleViewNotification(item: NotificationItem) {
   const row = recentMessages.value.find((entry) => entry.id === item.id);
   if (!row) {
     return;
   }
 
-  void detailDrawerRef.value?.open(row.id, row);
-  if (row.is_read === 0) {
-    void markInboxMessageRead(row.id).then(() => inboxStore.refresh());
-  }
+  markNotificationRowReadIfNeeded(row);
+  void detailDrawerRef.value?.open(row.id, row, {
+    fromNotification: true,
+    list: recentMessages.value,
+    onSelect: markNotificationRowReadIfNeeded,
+  });
 }
 
 function handleViewAllNotifications() {
@@ -363,6 +373,7 @@ watch(
     </template>
     <template v-if="canUseInbox" #notification>
       <Notification
+        ref="notificationRef"
         :active-category="activeCategory"
         :category-tabs="notificationCategoryTabs"
         :count="unreadCount"
@@ -381,7 +392,12 @@ watch(
       />
     </template>
     <template #extra>
-      <DetailDrawer v-if="canUseInbox" ref="detailDrawerRef" />
+      <DetailDrawer
+        v-if="canUseInbox"
+        ref="detailDrawerRef"
+        @dismiss-all="notificationRef?.close()"
+        @return-to-list="notificationRef?.open()"
+      />
       <AuthenticationLoginExpiredModal
         v-model:open="accessStore.loginExpired"
         :avatar

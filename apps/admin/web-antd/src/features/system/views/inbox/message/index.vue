@@ -38,6 +38,7 @@ const { activeCategory, categoryStats, visibleCategories } =
 
 const route = useRoute();
 const detailDrawerRef = ref<InstanceType<typeof DetailDrawer>>();
+const currentPageRows = ref<InboxMessageRow[]>([]);
 
 const visibleCategoryOptions = computed(() =>
   getVisibleInboxCategoryOptions(visibleCategories.value),
@@ -59,16 +60,24 @@ function resolveCategoryFilter() {
 
 const DETAIL_MARK_READ_DEFER_MS = 320;
 
+function markRowReadIfNeeded(row: InboxMessageRow) {
+  if (row.is_read === 0) {
+    row.is_read = 1;
+    void markInboxMessageRead(row.id).then(async () => {
+      message.success($t('inbox.markReadDone'));
+      await inboxStore.refresh();
+      window.setTimeout(() => reload(), DETAIL_MARK_READ_DEFER_MS);
+    });
+  }
+}
+
 async function onActionClick({ code, row }: OnActionClickParams<InboxMessageRow>) {
   if (code === 'detail') {
-    void detailDrawerRef.value?.open(row.id, row);
-    if (row.is_read === 0) {
-      void markInboxMessageRead(row.id).then(async () => {
-        message.success($t('inbox.markReadDone'));
-        await inboxStore.refresh();
-        window.setTimeout(() => reload(), DETAIL_MARK_READ_DEFER_MS);
-      });
-    }
+    markRowReadIfNeeded(row);
+    void detailDrawerRef.value?.open(row.id, row, {
+      list: currentPageRows.value,
+      onSelect: markRowReadIfNeeded,
+    });
     return;
   }
   if (code === 'delete') {
@@ -91,8 +100,8 @@ const [CrudView, crudApi] = useResponsiveCrud<InboxMessageRow>({
     height: 'auto',
     proxyConfig: {
       ajax: {
-        query: async ({ page }, formValues) =>
-          await fetchInboxMessagePage({
+        query: async ({ page }, formValues) => {
+          const result = await fetchInboxMessagePage({
             page: page.currentPage,
             per_page: page.pageSize,
             keyword: formValues?.keyword || undefined,
@@ -102,7 +111,10 @@ const [CrudView, crudApi] = useResponsiveCrud<InboxMessageRow>({
               formValues?.is_read === 0 || formValues?.is_read === 1
                 ? formValues.is_read
                 : undefined,
-          }),
+          });
+          currentPageRows.value = result.data;
+          return result;
+        },
       },
     },
     rowConfig: { keyField: 'id' },
@@ -122,6 +134,7 @@ const [CrudView, crudApi] = useResponsiveCrud<InboxMessageRow>({
             ? filters.is_read
             : undefined,
       });
+      currentPageRows.value = result.data;
       return {
         data: result.data,
         total: result.total,
