@@ -189,14 +189,14 @@ const [Modal, modalApi] = useVbenModal({
     :title="$t('permission.personalPermission.copyModalTitle')"
     class="w-[560px]"
   >
-    <div class="space-y-4">
+    <div class="copy-perm-wrap">
       <Alert
         :message="$t('permission.personalPermission.copyHint')"
         show-icon
         type="info"
       />
 
-      <Form layout="vertical">
+      <Form class="plugin-form copy-perm-form" layout="vertical">
         <Form.Item
           :label="$t('permission.personalPermission.sourceAdmin')"
           required
@@ -296,3 +296,21 @@ const [Modal, modalApi] = useVbenModal({
     </div>
   </Modal>
 </template>
+
+<style scoped>
+.copy-perm-wrap :deep(.ant-alert) {
+  margin-bottom: 16px !important;
+}
+
+.copy-perm-wrap :deep(.ant-form-item) {
+  margin-bottom: 16px !important;
+}
+
+.copy-perm-wrap :deep(.ant-form-item:last-child) {
+  margin-bottom: 0 !important;
+}
+
+.copy-perm-wrap :deep(.ant-form-item-label) {
+  padding: 0 0 4px !important;
+}
+</style>

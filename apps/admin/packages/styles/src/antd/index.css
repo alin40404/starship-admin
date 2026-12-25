@@ -134,9 +134,9 @@ textarea.ant-input,
   ) !important;
 }
 
-/** Modal.confirm 确认弹窗：标题 15px，内容跟随 --text-sm（14px），图标略收并垂直居中对齐 */
+/** Modal.confirm 确认弹窗：标题 15/16 基准、内容跟随 --text-sm（14px）、图标 20/16 基准，随主题字号动态缩放 */
 .ant-modal-confirm .ant-modal-confirm-title {
-  font-size: 15px !important;
+  font-size: calc(var(--font-size-base, 16px) * 15 / 16) !important;
 }
 
 .ant-modal-confirm-content {
@@ -144,7 +144,7 @@ textarea.ant-input,
 }
 
 .ant-modal-confirm .ant-modal-confirm-body > .anticon {
-  font-size: 20px !important;
+  font-size: calc(var(--font-size-base, 16px) * 20 / 16) !important;
 }
 
 /** Popconfirm 气泡确认框：标题与描述均跟随 --text-sm（14px） */
