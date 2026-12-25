@@ -338,7 +338,7 @@ export function buildRoleFormSchema(params: {
       componentProps: {
         class: 'w-full',
         disabled,
-        rows: 2,
+        rows: 4,
       },
       fieldName: 'remark',
       formItemClass: 'col-span-full sm:col-span-2 w-full items-start',

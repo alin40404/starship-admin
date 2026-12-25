@@ -134,9 +134,17 @@ textarea.ant-input,
   ) !important;
 }
 
-/** Modal.confirm 内容文字 */
+/** Modal.confirm 确认弹窗：标题 15px，内容跟随 --text-sm（14px），图标略收并垂直居中对齐 */
+.ant-modal-confirm .ant-modal-confirm-title {
+  font-size: 15px !important;
+}
+
 .ant-modal-confirm-content {
   font-size: var(--text-sm, 0.875rem) !important;
+}
+
+.ant-modal-confirm .ant-modal-confirm-body > .anticon {
+  font-size: 20px !important;
 }
 
 /** Popconfirm 气泡确认框：标题与描述均跟随 --text-sm（14px） */
