@@ -161,18 +161,6 @@ const isMenuSearchEmpty = computed(
   () => matchedMenuIdSet.value !== null && matchedMenuIdSet.value.size === 0,
 );
 
-const firstVisibleNodeId = computed<number | null>(() => {
-  if (matchedMenuIdSet.value === null) {
-    return menuTree.value[0]?.id ?? null;
-  }
-  for (const node of menuTree.value) {
-    if (matchedMenuIdSet.value.has(node.id)) {
-      return node.id;
-    }
-  }
-  return null;
-});
-
 function getMenuCheckAllState(modelValue: unknown): {
   checked: boolean;
   indeterminate: boolean;
@@ -220,9 +208,6 @@ function getAuthNodeClass(item: FlattenedItem<Recordable<any>>) {
     classes.push('permission-tree-menu');
   } else if (type === 'catalog') {
     classes.push('permission-tree-catalog');
-    if (id === firstVisibleNodeId.value) {
-      classes.push('permission-tree-catalog--first');
-    }
   }
   if (matchedMenuIdSet.value !== null && !matchedMenuIdSet.value.has(id)) {
     classes.push('permission-tree-node--hidden');
@@ -717,8 +702,8 @@ onMounted(() => {
 }
 
 .role-drawer-form
-  :deep(.permission-tree .tree-node.permission-tree-catalog--first) {
-  margin-top: 0 !important;
+  :deep(.permission-tree .tree-node.permission-tree-catalog:first-child) {
+  margin-top: 0;
 }
 
 .role-drawer-form :deep(.permission-tree-catalog-label) {
