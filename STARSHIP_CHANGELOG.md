@@ -1,6 +1,6 @@
 # Changelog
 
-本文件记录 `starship/skeleton`（Starship Admin 底座项目）的对外可见变更。版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)，以 `modules/System/config/system.php` 中的 `version` 为准；内核包变更另见 [packages/core/CHANGELOG.md](./packages/core/CHANGELOG.md)。
+本文件记录 **Starship Admin** 底座的版本变更。版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
 ## [1.3.1] — 2026-12-25
 
