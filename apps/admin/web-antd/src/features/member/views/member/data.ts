@@ -29,21 +29,21 @@ export function useGridFormSchema(): VbenFormSchema[] {
       component: 'Input',
       componentProps: {
         class: 'w-full',
-        placeholder: '用户名',
+        placeholder: $t('member.username'),
       },
       fieldName: 'username',
       inKeywordSearch: true,
-      label: '用户名',
+      label: $t('member.username'),
     },
     {
       component: 'Input',
       componentProps: {
         class: 'w-full',
-        placeholder: '手机号',
+        placeholder: $t('member.mobile'),
       },
       fieldName: 'mobile',
       inKeywordSearch: true,
-      label: '手机号',
+      label: $t('member.mobile'),
     },
     {
       component: 'Select',
@@ -64,34 +64,34 @@ export function buildMemberFormSchema(isEdit: boolean): VbenFormSchema[] {
     {
       component: 'Input',
       fieldName: 'username',
-      label: '用户名',
+      label: $t('member.username'),
       rules: 'required',
     },
     {
       component: 'InputPassword',
       componentProps: {
         class: 'w-full',
-        placeholder: isEdit ? '留空不改' : undefined,
+        placeholder: isEdit ? $t('member.passwordKeepEmpty') : undefined,
       },
       fieldName: 'password',
-      help: isEdit ? '留空不改' : undefined,
-      label: '密码',
+      help: isEdit ? $t('member.passwordKeepEmpty') : undefined,
+      label: $t('member.password'),
       rules: isEdit ? undefined : 'required',
     },
     {
       component: 'Input',
       fieldName: 'nickname',
-      label: '昵称',
+      label: $t('member.nickname'),
     },
     {
       component: 'Input',
       fieldName: 'email',
-      label: '邮箱',
+      label: $t('member.email'),
     },
     {
       component: 'Input',
       fieldName: 'mobile',
-      label: '手机号',
+      label: $t('member.mobile'),
     },
     {
       component: 'Switch',
@@ -127,7 +127,7 @@ export function buildMemberMobileCrudConfig(params: {
     rowKey: 'id',
     search: {
       keywordFields: ['username', 'nickname', 'mobile', 'email'],
-      placeholder: '搜索用户名/昵称/手机/邮箱',
+      placeholder: $t('member.searchKeyword'),
     },
   });
 }
@@ -152,25 +152,25 @@ export function useColumns(
       field: 'username',
       minWidth: 120,
       sortable: true,
-      title: '用户名',
+      title: $t('member.username'),
     },
     {
       field: 'nickname',
       formatter: ({ cellValue }) => cellValue ?? TABLE_CELL_EMPTY,
       minWidth: 120,
-      title: '昵称',
+      title: $t('member.nickname'),
     },
     {
       field: 'mobile',
       formatter: ({ cellValue }) => cellValue ?? TABLE_CELL_EMPTY,
       minWidth: 120,
-      title: '手机号',
+      title: $t('member.mobile'),
     },
     {
       field: 'email',
       formatter: ({ cellValue }) => cellValue ?? TABLE_CELL_EMPTY,
       minWidth: 160,
-      title: '邮箱',
+      title: $t('member.email'),
     },
     {
       field: 'status',
@@ -197,7 +197,7 @@ export function useColumns(
           : TABLE_CELL_EMPTY,
       minWidth: 170,
       sortable: true,
-      title: '最后登录',
+      title: $t('member.lastLoginAt'),
     },
     {
       field: 'created_at',
@@ -205,14 +205,14 @@ export function useColumns(
         row.created_at ? formatDateTime(row.created_at) : TABLE_CELL_EMPTY,
       minWidth: 170,
       sortable: true,
-      title: '创建时间',
+      title: $t('member.createdAt'),
     },
     {
       align: 'center',
       cellRender: {
         attrs: {
           nameField: 'username',
-          nameTitle: '会员',
+          nameTitle: $t('member.entity'),
           onClick: onActionClick,
         },
         name: 'CellOperation',

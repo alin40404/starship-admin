@@ -1,0 +1,66 @@
+---
+description: Admin 后台与模块多语言（i18n）开发规范，禁止在页面、表单与菜单中硬编码中文
+alwaysApply: true
+---
+
+# Admin 与模块多语言（i18n）开发规范
+
+本框架默认支持 **中文（`zh-CN`）与英文（`en-US`）** 双语切换。新增或改造任何模块页面、菜单与后端提示时，必须同步补齐中英文多语言，**禁止在前端界面硬编码中文**。
+
+## 1. 前端语言包目录与命名空间
+
+`apps/admin/web-antd/src/locales/index.ts` 会自动扫描并深度合并以下路径的 JSON 语言包：
+
+| 归属 | 路径 | 命名空间 |
+|---|---|---|
+| 特性 / 业务模块 | `src/features/<module>/locales/{zh-CN,en-US}/<module>.json` | `<module>.*` |
+| 插件 | `src/plugins/<plugin>/locales/{zh-CN,en-US}/<plugin>.json` | `<plugin>.*` |
+| 壳级公共文案 | `src/locales/langs/{zh-CN,en-US}/*.json` | 文件名（如 `crud.*`、`page.*`） |
+
+- **成对维护**：新增 key 时必须同时写入 `zh-CN` 与 `en-US`，保持结构一致，不允许漏写英文。
+- **优先复用公共 key**：通用操作与状态优先使用 `common.*`、`crud.*`、`system.shared.*`、`org.shared.*`，模块专属文案写入 `<module>.json`。
+- **禁止同名覆盖**：不同 `features/*` 目录不要创建同名的 `system.json` 等文件，避免命名空间互相覆盖。
+
+## 2. 菜单与按钮多语言
+
+- 菜单与按钮由前端按 `system.menu.<MenuName>` 自动翻译（未配置对应 key 时会回退为数据库 `menus.title` 的中文）。
+- 在后端 Seeder（如 `*MenuSeeder.php`）或菜单管理中新增目录、页面菜单或新的按钮 `name` 时，**必须**同步在以下两处 `menu` 节点补充中英文翻译：
+  - `apps/admin/web-antd/src/features/system/locales/zh-CN/system.json`
+  - `apps/admin/web-antd/src/features/system/locales/en-US/system.json`
+
+## 3. 页面、表单与弹窗写法
+
+以下所有可见文案必须通过 `$t('...')` 获取，禁止直接写中文字符串：
+
+- 搜索表单 `label` / `placeholder`、移动端关键字搜索 `placeholder`
+- 表格列 `title`、操作列 `nameTitle`、工具栏按钮文案（如「新增…」）
+- 表单字段 `label`、`placeholder`、`help`、校验提示
+- Modal / Drawer 标题、删除与批量操作 `Modal.confirm` 内容、`message` 提示
+
+插值参数统一使用数组形式，对应 JSON 中的 `{0}`、`{1}`：
+
+```ts
+// ✅ 正确
+Modal.confirm({
+  content: $t('member.deleteConfirm', [row.username]),
+  okText: $t('common.delete'),
+  cancelText: $t('common.cancel'),
+  title: $t('common.prompt'),
+});
+
+// ❌ 禁止硬编码中文
+Modal.confirm({
+  content: `确认删除会员「${row.username}」？`,
+});
+```
+
+## 4. 后端模块提示文案
+
+- 后端接口返回的成功/错误提示消息（如创建、更新、删除、业务校验）统一使用 `__('module::messages.xxx')`。
+- 在 `modules/<Module>/resources/lang/zh_CN/messages.php` 与 `en/messages.php` 中成对维护。
+
+## 5. 交付前自检
+
+切换后台右上角语言为 **English**，逐项确认：
+- 左侧菜单、面包屑、页签标题均显示英文
+- 搜索区、表格列、新增/批量按钮、表单弹窗、确认弹窗无残留中文
