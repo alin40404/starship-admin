@@ -168,6 +168,10 @@
           "label": "System Name",
           "remark": "Shown in the admin header and browser title"
         },
+        "subtitle": {
+          "label": "System Subtitle",
+          "remark": "Subtitle shown in the login page and sidebar brand area; leave empty to hide"
+        },
         "logo": {
           "label": "System Logo",
           "remark": "Recommended size 128×128; auto-generates favicon to uploads/favicon.ico when saved"

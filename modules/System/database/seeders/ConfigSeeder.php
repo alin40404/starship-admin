@@ -22,6 +22,15 @@ class ConfigSeeder extends Seeder
                 'remark' => '后台左上角及浏览器标题展示名称',
             ],
             [
+                'key' => 'site.subtitle',
+                'name' => '系统副标题',
+                'value' => '',
+                'group_name' => 'basic',
+                'type' => 'string',
+                'sort' => 15,
+                'remark' => '登录页及侧栏品牌区副标题，留空则不展示',
+            ],
+            [
                 'key' => 'site.logo',
                 'name' => '系统 Logo',
                 'value' => '/logo.png',

@@ -45,6 +45,7 @@ import { useAuthStore } from '#/store';
 import { useInboxStore } from '#/features/system/store/inbox';
 import { MONITOR_EXCEPTION_LOG_PERMISSIONS } from '#/features/system/constants/monitor-permissions';
 import { refreshExceptionLogMenuBadge } from '#/features/system/utils/exception-log-menu-badge';
+import { siteSubtitle } from '#/utils/site-branding';
 import LoginForm from '#/views/_core/authentication/login.vue';
 import DetailDrawer from '#/features/system/views/inbox/message/modules/detail-drawer.vue';
 
@@ -80,6 +81,11 @@ const canUpdateSiteTimezone = computed(() =>
 );
 const { destroyWatermark, updateWatermark } = useWatermark();
 const showDot = computed(() => unreadCount.value > 0);
+const sidebarBrandTitle = computed(() =>
+  siteSubtitle.value
+    ? `${preferences.app.name} - ${siteSubtitle.value}`
+    : preferences.app.name,
+);
 
 const notifications = computed(() =>
   recentMessages.value.map(mapInboxToNotification),
@@ -360,6 +366,30 @@ watch(
 
 <template>
   <BasicLayout @clear-preferences-and-logout="handleLogout">
+    <template #logo-text>
+      <div
+        v-if="siteSubtitle"
+        class="flex min-w-0 flex-1 flex-col justify-center overflow-hidden"
+        :title="sidebarBrandTitle"
+      >
+        <span
+          class="truncate text-[13px] leading-tight font-semibold text-foreground"
+        >
+          {{ preferences.app.name }}
+        </span>
+        <span
+          class="mt-0.5 truncate text-[10px] leading-tight font-normal text-muted-foreground"
+        >
+          {{ siteSubtitle }}
+        </span>
+      </div>
+      <span
+        v-else
+        class="text-foreground truncate font-semibold text-nowrap"
+      >
+        {{ preferences.app.name }}
+      </span>
+    </template>
     <template #user-dropdown>
       <UserDropdown
         :avatar

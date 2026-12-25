@@ -9,6 +9,8 @@ final class SiteConfig
 {
     public const KEY_NAME = 'site.name';
 
+    public const KEY_SUBTITLE = 'site.subtitle';
+
     public const KEY_LOGO = 'site.logo';
 
     public const KEY_FAVICON = 'site.favicon';
@@ -30,12 +32,13 @@ final class SiteConfig
     }
 
     /**
-     * @return array{name: string, logo: string, favicon: string, beian: string, defaultHomePath: string, timezone: string}
+     * @return array{name: string, subtitle: string, logo: string, favicon: string, beian: string, defaultHomePath: string, timezone: string}
      */
     public static function branding(): array
     {
         return [
             'name' => trim((string) SettingStore::get(self::KEY_NAME, '')),
+            'subtitle' => trim((string) SettingStore::get(self::KEY_SUBTITLE, '')),
             'logo' => trim((string) SettingStore::get(self::KEY_LOGO, '')),
             'favicon' => trim((string) (SettingStore::get(self::KEY_FAVICON, '') ?: SiteFaviconGenerator::DEFAULT_PUBLIC_PATH)),
             'beian' => trim((string) SettingStore::get(self::KEY_BEIAN, '')),
