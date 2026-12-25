@@ -168,6 +168,10 @@
           "label": "系统名称",
           "remark": "后台左上角及浏览器标题展示名称"
         },
+        "subtitle": {
+          "label": "系统副标题",
+          "remark": "登录页及侧栏品牌区副标题，留空则不展示"
+        },
         "logo": {
           "label": "系统 Logo",
           "remark": "建议尺寸 128×128，留空则使用默认图标；保存后自动生成 favicon 到 uploads/favicon.ico"

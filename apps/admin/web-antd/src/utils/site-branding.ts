@@ -1,3 +1,4 @@
+import { ref } from 'vue';
 import { VBEN_LOGO_URL } from '@vben/constants';
 import { useAppConfig } from '@vben/hooks';
 import { preferences, updatePreferences } from '@vben/preferences';
@@ -9,12 +10,15 @@ import { overridesPreferences } from '#/preferences';
 
 export const SITE_DISPLAY_TIMEZONE_DEFAULT = 'Asia/Shanghai';
 
+export const siteSubtitle = ref('');
+
 export interface SiteBranding {
   beian: string;
   defaultHomePath: string;
   favicon: string;
   logo: string;
   name: string;
+  subtitle?: string;
   timezone: string;
 }
 
@@ -119,12 +123,15 @@ export async function applySiteBranding(): Promise<void> {
   const branding = await fetchSiteBranding();
 
   const name = branding?.name?.trim() || defaultName;
+  const subtitle = branding?.subtitle?.trim() ?? '';
   const logo = branding?.logo?.trim() || defaultLogo;
   const beian = branding?.beian?.trim() ?? '';
   const homePath = normalizeHomePath(
     branding?.defaultHomePath ?? '',
     defaultHomePath,
   );
+
+  siteSubtitle.value = subtitle;
 
   applySiteDisplayTimezone(branding?.timezone);
 
