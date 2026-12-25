@@ -13,7 +13,10 @@
     "actionLogin": "Login",
     "actionLogout": "Logout",
     "statusSuccess": "Success",
-    "statusFailed": "Failed"
+    "statusFailed": "Failed",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Copy failed"
   },
   "operationLog": {
     "entity": "Operation Log",
