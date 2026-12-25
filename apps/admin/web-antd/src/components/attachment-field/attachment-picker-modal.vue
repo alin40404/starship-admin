@@ -984,14 +984,15 @@ watch(
 
 .attachment-picker-confirm.is-inactive {
   cursor: not-allowed;
-  background: #91caff;
-  border-color: #91caff;
+  background: hsl(var(--primary) / 0.45);
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .attachment-picker-confirm.is-inactive:hover {
-  background: #91caff !important;
-  border-color: #91caff !important;
-  color: #fff !important;
+  background: hsl(var(--primary) / 0.45) !important;
+  border-color: transparent !important;
+  color: hsl(var(--primary-foreground)) !important;
 }
 .attachment-picker-layout {
   display: flex;

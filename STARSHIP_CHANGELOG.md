@@ -2,6 +2,12 @@
 
 本文件记录 **Starship Admin** 底座的版本变更。版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.3.6] — 2026-12-25
+
+### Fixed
+
+- 修复附件选择弹窗未选中态确认按钮硬编码浅蓝色 `#91caff` 的问题，改为跟随主题主色 `hsl(var(--primary) / 0.45)`
+
 ## [1.3.5] — 2026-12-25
 
 ### Changed
