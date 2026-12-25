@@ -95,6 +95,7 @@ export function useColumns(
       align: 'left',
       field: 'title',
       minWidth: 180,
+      slots: { default: 'title' },
       title: $t('monitor.operationLog.columnTitle'),
     },
     {

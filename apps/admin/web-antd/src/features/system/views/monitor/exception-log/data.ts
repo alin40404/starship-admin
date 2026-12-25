@@ -89,6 +89,14 @@ export function useColumns(
     },
     {
       align: 'left',
+      field: 'trace_id',
+      formatter: ({ cellValue }) => cellValue ?? TABLE_CELL_EMPTY,
+      minWidth: 280,
+      slots: { default: 'trace_id' },
+      title: 'Trace ID',
+    },
+    {
+      align: 'left',
       field: 'message',
       minWidth: 220,
       title: $t('monitor.exceptionLog.columnMessage'),
@@ -125,13 +133,6 @@ export function useColumns(
       formatter: ({ cellValue }) => cellValue ?? TABLE_CELL_EMPTY,
       width: 100,
       title: $t('monitor.shared.operator'),
-    },
-    {
-      align: 'left',
-      field: 'trace_id',
-      formatter: ({ cellValue }) => cellValue ?? TABLE_CELL_EMPTY,
-      minWidth: 280,
-      title: 'Trace ID',
     },
     {
       align: 'center',

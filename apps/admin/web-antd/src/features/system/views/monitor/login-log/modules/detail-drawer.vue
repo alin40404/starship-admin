@@ -7,7 +7,7 @@ import { useVbenDrawer } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/icons';
 import { formatDateTime } from '@vben/utils';
 
-import { message, Spin, Tag } from 'ant-design-vue';
+import { Spin, Tag } from 'ant-design-vue';
 
 import { fetchLoginLog } from '#/features/system/api/monitor';
 import {
@@ -24,8 +24,6 @@ function resolveTagOption<
 
 const loading = ref(false);
 const detail = ref<LoginLogRow | null>(null);
-const copiedKey = ref<string | null>(null);
-let copiedTimer: ReturnType<typeof setTimeout> | null = null;
 
 const actionTag = computed(() =>
   detail.value
@@ -39,31 +37,11 @@ const statusTag = computed(() =>
     : undefined,
 );
 
-async function copyText(text: string, key: string) {
-  if (!text) return;
-  try {
-    await navigator.clipboard.writeText(text);
-    copiedKey.value = key;
-    if (copiedTimer) clearTimeout(copiedTimer);
-    copiedTimer = setTimeout(() => {
-      copiedKey.value = null;
-    }, 1500);
-    message.success($t('monitor.shared.copied'));
-  } catch {
-    message.error($t('monitor.shared.copyFailed'));
-  }
-}
-
 const [Drawer, drawerApi] = useVbenDrawer({
   closeOnClickModal: true,
   showConfirmButton: false,
   onOpenChange(isOpen: boolean) {
     if (!isOpen) {
-      copiedKey.value = null;
-      if (copiedTimer) {
-        clearTimeout(copiedTimer);
-        copiedTimer = null;
-      }
       return;
     }
     drawerApi.setState({
@@ -165,30 +143,7 @@ defineExpose({ open: show });
             </div>
 
             <div class="min-w-0 sm:col-span-2">
-              <div class="mb-1 flex items-center justify-between gap-2">
-                <span class="text-muted-foreground text-xs">User-Agent</span>
-                <button
-                  v-if="detail.user_agent"
-                  class="inline-flex cursor-pointer items-center gap-1 text-xs transition"
-                  :class="
-                    copiedKey === 'ua'
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-muted-foreground hover:text-primary'
-                  "
-                  type="button"
-                  @click="copyText(detail.user_agent, 'ua')"
-                >
-                  <IconifyIcon
-                    class="size-3.5"
-                    :icon="copiedKey === 'ua' ? 'lucide:check' : 'lucide:copy'"
-                  />
-                  <span>{{
-                    copiedKey === 'ua'
-                      ? $t('monitor.shared.copied')
-                      : $t('monitor.shared.copy')
-                  }}</span>
-                </button>
-              </div>
+              <div class="text-muted-foreground mb-1 text-xs">User-Agent</div>
               <div class="text-foreground/80 break-all text-xs leading-relaxed">
                 {{ detail.user_agent || '—' }}
               </div>

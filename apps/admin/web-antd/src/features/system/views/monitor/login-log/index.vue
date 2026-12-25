@@ -131,6 +131,17 @@ function onBatchDelete() {
   <Page auto-content-height>
     <DetailDrawer ref="detailDrawerRef" />
     <CrudView>
+      <template #message="{ row }">
+        <button
+          v-if="access.can(MONITOR_LOGIN_LOG_PERMISSIONS.QUERY) && row.message"
+          class="text-foreground hover:text-primary max-w-full cursor-pointer truncate text-left transition hover:underline"
+          type="button"
+          @click="detailDrawerRef?.open(row.id, row)"
+        >
+          {{ row.message }}
+        </button>
+        <span v-else class="truncate">{{ row.message || '—' }}</span>
+      </template>
       <template #toolbar-actions>
         <div
           v-show="selectedRows.length > 0"
