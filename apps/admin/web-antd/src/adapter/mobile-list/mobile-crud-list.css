@@ -111,6 +111,11 @@
 .mobile-crud-list__search {
   width: 100%;
   border-bottom: 1px solid hsl(var(--border));
+  transition: border-color 0.15s ease;
+}
+
+.mobile-crud-list__search--at-top {
+  border-bottom-color: transparent;
 }
 
 .mobile-crud-list__body {
@@ -356,6 +361,11 @@
   padding: 0.5rem 0 0 0.75rem;
   border-top: 1px solid hsl(var(--border));
   background: hsl(var(--card));
+  transition: border-color 0.15s ease;
+}
+
+.mobile-crud-list__pager--at-bottom {
+  border-top-color: transparent;
 }
 
 .mobile-crud-list__pager-total {
