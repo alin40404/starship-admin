@@ -6,7 +6,7 @@ import { useRouter } from 'vue-router';
 
 import { storeToRefs } from 'pinia';
 
-import { Modal } from 'ant-design-vue';
+import { message, Modal } from 'ant-design-vue';
 
 import { AuthenticationLoginExpiredModal } from '@vben/common-ui';
 import { VBEN_DOC_URL, VBEN_GITHUB_URL } from '@vben/constants';
@@ -252,6 +252,7 @@ function handleNoticeClear() {
     async onOk() {
       try {
         await clearReadInboxMessages();
+        inboxStore.notifyListChanged();
         await loadInboxNotifications();
       } catch {
         // ignore
@@ -267,7 +268,7 @@ async function markRead(id: number | string) {
   }
   try {
     await markInboxMessageRead(Number(id));
-    await inboxStore.refresh();
+    await inboxStore.markMessageRead(Number(id));
   } catch {
     // ignore
   }
@@ -276,7 +277,8 @@ async function markRead(id: number | string) {
 async function remove(id: number | string) {
   try {
     await deleteInboxMessage(Number(id));
-    await inboxStore.refresh();
+    message.success($t('crud.deleted'));
+    await inboxStore.removeMessage(Number(id));
   } catch {
     // ignore
   }
@@ -285,6 +287,7 @@ async function remove(id: number | string) {
 async function handleMakeAll() {
   try {
     await markAllInboxMessagesRead();
+    inboxStore.notifyListChanged();
     await inboxStore.refresh();
   } catch {
     // ignore
@@ -294,7 +297,9 @@ async function handleMakeAll() {
 function markNotificationRowReadIfNeeded(row: InboxMessageRow) {
   if (row.is_read === 0) {
     row.is_read = 1;
-    void markInboxMessageRead(row.id).then(() => inboxStore.refresh());
+    void markInboxMessageRead(row.id).then(() =>
+      inboxStore.markMessageRead(row.id),
+    );
   }
 }
 
@@ -306,7 +311,6 @@ function handleViewNotification(item: NotificationItem) {
 
   markNotificationRowReadIfNeeded(row);
   void detailDrawerRef.value?.open(row.id, row, {
-    fromNotification: true,
     list: recentMessages.value,
     onSelect: markNotificationRowReadIfNeeded,
   });
@@ -395,8 +399,7 @@ watch(
       <DetailDrawer
         v-if="canUseInbox"
         ref="detailDrawerRef"
-        @dismiss-all="notificationRef?.close()"
-        @return-to-list="notificationRef?.open()"
+        @navigate="notificationRef?.close()"
       />
       <AuthenticationLoginExpiredModal
         v-model:open="accessStore.loginExpired"

@@ -20,8 +20,6 @@ import {
 import { $t } from '#/locales';
 
 export interface InboxDetailOpenOptions {
-  /** 是否从右上角通知盒子打开（展示「返回通知」按钮） */
-  fromNotification?: boolean;
   /** 当前列表上下文，用于支持「上一条 / 下一条」连续翻阅 */
   list?: InboxMessageRow[];
   /** 切换条目时的回调（如自动标为已读） */
@@ -29,8 +27,7 @@ export interface InboxDetailOpenOptions {
 }
 
 const emit = defineEmits<{
-  dismissAll: [];
-  returnToList: [];
+  navigate: [];
 }>();
 
 const router = useRouter();
@@ -39,10 +36,8 @@ const loading = ref(false);
 const detail = ref<InboxMessageRow | null>(null);
 const copied = ref(false);
 const contextList = ref<InboxMessageRow[]>([]);
-const fromNotification = ref(false);
 let onSelectCallback: ((row: InboxMessageRow) => void) | undefined;
 let copiedTimer: ReturnType<typeof setTimeout> | null = null;
-let closingMode: 'dismiss' | 'return' | null = null;
 let fetchSeq = 0;
 
 const currentIndex = computed(() => {
@@ -154,13 +149,7 @@ function navigateSibling(offset: -1 | 1) {
   void loadMessage(target.id, target);
 }
 
-function handleReturnToList() {
-  closingMode = 'return';
-  drawerApi.close();
-}
-
 function handleClose() {
-  closingMode = 'dismiss';
   drawerApi.close();
 }
 
@@ -171,8 +160,8 @@ function handleOpenLink() {
     window.open(link, '_blank', 'noopener,noreferrer');
     return;
   }
-  closingMode = 'dismiss';
   drawerApi.close();
+  emit('navigate');
   void router.push(link);
 }
 
@@ -188,15 +177,6 @@ const [Drawer, drawerApi] = useVbenDrawer({
         clearTimeout(copiedTimer);
         copiedTimer = null;
       }
-      const mode = closingMode;
-      closingMode = null;
-      if (fromNotification.value) {
-        if (mode === 'return') {
-          emit('returnToList');
-        } else {
-          emit('dismissAll');
-        }
-      }
     }
   },
 });
@@ -206,8 +186,6 @@ async function show(
   preview?: InboxMessageRow,
   options?: InboxDetailOpenOptions,
 ) {
-  closingMode = null;
-  fromNotification.value = Boolean(options?.fromNotification);
   contextList.value = options?.list ? [...options.list] : [];
   onSelectCallback = options?.onSelect;
 
@@ -420,14 +398,6 @@ defineExpose({ open: show });
         <div v-else />
 
         <div class="flex items-center gap-2">
-          <Button
-            v-if="fromNotification"
-            class="inline-flex items-center gap-1.5 !border-primary/35 !bg-primary/10 !text-primary transition-colors hover:!border-primary/60 hover:!bg-primary/15"
-            @click="handleReturnToList"
-          >
-            <IconifyIcon class="size-3.5 shrink-0" icon="lucide:undo-2" />
-            <span>{{ $t('inbox.detail.backToNotifications') }}</span>
-          </Button>
           <Button @click="handleClose">
             {{ $t('system.shared.close') }}
           </Button>
