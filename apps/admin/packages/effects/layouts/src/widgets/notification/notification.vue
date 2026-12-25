@@ -94,12 +94,20 @@ watch(isMobile, (mobile) => {
 function isDrawerInteraction(target: EventTarget | null) {
   return (
     target instanceof Element &&
-    Boolean(target.closest('.ant-drawer-root, .ant-drawer-mask, .ant-drawer'))
+    Boolean(
+      target.closest(
+        '.ant-drawer-root, .ant-drawer-mask, .ant-drawer, .inbox-detail-drawer, [data-dismissable-modal]',
+      ),
+    )
   );
 }
 
 function isDrawerOpen() {
-  return Boolean(document.querySelector('.ant-drawer-open'));
+  return Boolean(
+    document.querySelector(
+      '.ant-drawer-open, .inbox-detail-drawer[data-state="open"]',
+    ),
+  );
 }
 
 function shouldSuppressDismiss(target: EventTarget | null) {
@@ -164,6 +172,13 @@ const badgeClass = computed(() => {
 function close() {
   open.value = false;
 }
+
+function openPopup() {
+  suppressOutsideDismissUntil = Date.now() + 300;
+  open.value = true;
+}
+
+defineExpose({ close, open: openPopup });
 
 function handleViewAll() {
   emit('viewAll');
