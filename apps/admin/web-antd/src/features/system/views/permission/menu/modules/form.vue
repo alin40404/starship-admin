@@ -39,6 +39,25 @@ const emits = defineEmits<{ success: [] }>();
 const { isMobile } = usePreferences();
 
 const editingId = ref<number | null>(null);
+const showFormContent = ref(false);
+let openSeq = 0;
+let cachedMenuTree: MenuTreeNode[] | null = null;
+let inFlightMenuTree: Promise<MenuTreeNode[]> | null = null;
+
+function startMenuTreeRefresh(): Promise<MenuTreeNode[]> {
+  if (!inFlightMenuTree) {
+    inFlightMenuTree = fetchMenuOptionsTree()
+      .then((tree) => {
+        cachedMenuTree = tree;
+        return tree;
+      })
+      .catch(() => cachedMenuTree ?? [])
+      .finally(() => {
+        inFlightMenuTree = null;
+      });
+  }
+  return inFlightMenuTree;
+}
 
 function collectSubtreeIds(nodes: MenuTreeNode[], rootId: number): Set<number> {
   const ids = new Set<number>();
@@ -82,7 +101,9 @@ function filterTreeExcludeIds(
 }
 
 async function loadMenuTreeForParentSelect(): Promise<MenuTreeNode[]> {
-  const tree = await fetchMenuOptionsTree();
+  const tree = inFlightMenuTree
+    ? await inFlightMenuTree
+    : (cachedMenuTree ?? (await startMenuTreeRefresh()));
   if (!tree.length) {
     return [];
   }
@@ -126,27 +147,99 @@ watch(
   { immediate: true },
 );
 
-watch(
-  editingId,
-  () => {
-    formApi.setState({
-      schema: buildMenuFormSchema({
-        parentTreeLoader: loadMenuTreeForParentSelect,
-        parentTreeRefreshKey: editingId.value ?? undefined,
-      }),
-    });
-  },
-  { immediate: true },
-);
-
 const drawerTitle = computed(() =>
   editingId.value
     ? $t('permission.menu.editMenu')
     : $t('permission.menu.createMenuTitle'),
 );
 
+function resolveOpenPayload() {
+  const data = drawerApi.getData<
+    MenuTreeNode | { parent_id?: number } | Record<string, never>
+  >();
+  const row = data as MenuTreeNode;
+  const hasId = Boolean(row && typeof row.id === 'number' && row.id > 0);
+  return { data, hasId, row };
+}
+
+async function mountDrawerForm(seq: number) {
+  const { data, hasId, row } = resolveOpenPayload();
+  formApi.setState({
+    schema: buildMenuFormSchema({
+      parentTreeLoader: loadMenuTreeForParentSelect,
+      parentTreeRefreshKey: seq,
+    }),
+  });
+  formApi.resetForm();
+  showFormContent.value = true;
+  await nextTick();
+  if (seq !== openSeq) {
+    return;
+  }
+
+  if (hasId) {
+    formApi.setValues({
+      active_path: row.active_path ?? '',
+      active_icon: row.active_icon ?? '',
+      badge: row.badge ?? '',
+      badge_type: row.badge_type ?? undefined,
+      badge_variants: row.badge_variants ?? undefined,
+      affix_tab: row.affix_tab === 1,
+      component: row.component ?? '',
+      hide_in_breadcrumb: row.hide_in_breadcrumb === 1,
+      hide_in_tab: row.hide_in_tab === 1,
+      hide_menu: row.visible === 0,
+      hide_submenu: row.hide_submenu === 1,
+      icon: row.icon ?? '',
+      iframe_src: row.iframe_src ?? '',
+      keep_alive: row.keep_alive === 1,
+      link_url: row.link_url ?? '',
+      name: row.name,
+      parent_id: row.parent_id === 0 ? undefined : row.parent_id,
+      path: row.path ?? '',
+      permission: row.permission ?? '',
+      remark: row.remark ?? '',
+      sort: row.sort ?? 0,
+      status: row.status ?? 1,
+      title: row.title ?? '',
+      type: row.type,
+    });
+  } else {
+    const pid = (data as { parent_id?: number }).parent_id;
+    formApi.setValues({
+      active_path: '',
+      active_icon: '',
+      badge: '',
+      badge_type: undefined,
+      badge_variants: undefined,
+      affix_tab: false,
+      component: '',
+      hide_in_breadcrumb: false,
+      hide_in_tab: false,
+      hide_menu: false,
+      hide_submenu: false,
+      icon: '',
+      iframe_src: '',
+      keep_alive: false,
+      link_url: '',
+      name: '',
+      parent_id: pid && pid > 0 ? pid : undefined,
+      path: '',
+      permission: '',
+      remark: '',
+      sort: 0,
+      status: 1,
+      title: '',
+      type: 2,
+    });
+  }
+}
+
 const [Drawer, drawerApi] = useVbenDrawer({
   async onConfirm() {
+    if (!showFormContent.value) {
+      return;
+    }
     const { valid } = await formApi.validate();
     if (!valid) {
       return;
@@ -252,6 +345,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
         await createMenu(payload);
         message.success($t('crud.created'));
       }
+      cachedMenuTree = null;
       drawerApi.close();
       emits('success');
     } finally {
@@ -259,84 +353,35 @@ const [Drawer, drawerApi] = useVbenDrawer({
     }
   },
 
-  async onOpenChange(isOpen: boolean) {
+  onOpenChange(isOpen: boolean) {
     if (!isOpen) {
+      openSeq++;
+      showFormContent.value = false;
+      drawerApi.setState({ loading: false });
       return;
     }
-    const data = drawerApi.getData<
-      MenuTreeNode | { parent_id?: number } | Record<string, never>
-    >();
-    const row = data as MenuTreeNode;
-    const hasId = row && typeof row.id === 'number' && row.id > 0;
+    openSeq++;
+    const { hasId, row } = resolveOpenPayload();
     editingId.value = hasId ? row.id : null;
+    showFormContent.value = false;
+    drawerApi.setState({ loading: true });
+    void startMenuTreeRefresh();
+  },
 
-    formApi.resetForm();
-
-    if (hasId) {
-      await nextTick();
-      formApi.setValues({
-        active_path: row.active_path ?? '',
-        active_icon: row.active_icon ?? '',
-        badge: row.badge ?? '',
-        badge_type: row.badge_type ?? undefined,
-        badge_variants: row.badge_variants ?? undefined,
-        affix_tab: row.affix_tab === 1,
-        component: row.component ?? '',
-        hide_in_breadcrumb: row.hide_in_breadcrumb === 1,
-        hide_in_tab: row.hide_in_tab === 1,
-        hide_menu: row.visible === 0,
-        hide_submenu: row.hide_submenu === 1,
-        icon: row.icon ?? '',
-        iframe_src: row.iframe_src ?? '',
-        keep_alive: row.keep_alive === 1,
-        link_url: row.link_url ?? '',
-        name: row.name,
-        parent_id: row.parent_id === 0 ? undefined : row.parent_id,
-        path: row.path ?? '',
-        permission: row.permission ?? '',
-        remark: row.remark ?? '',
-        sort: row.sort ?? 0,
-        status: row.status ?? 1,
-        title: row.title ?? '',
-        type: row.type,
-      });
-    } else {
-      const pid = (data as { parent_id?: number }).parent_id;
-      await nextTick();
-      formApi.setValues({
-        active_path: '',
-        active_icon: '',
-        badge: '',
-        badge_type: undefined,
-        badge_variants: undefined,
-        affix_tab: false,
-        component: '',
-        hide_in_breadcrumb: false,
-        hide_in_tab: false,
-        hide_menu: false,
-        hide_submenu: false,
-        icon: '',
-        iframe_src: '',
-        keep_alive: false,
-        link_url: '',
-        name: '',
-        parent_id: pid && pid > 0 ? pid : undefined,
-        path: '',
-        permission: '',
-        remark: '',
-        sort: 0,
-        status: 1,
-        title: '',
-        type: 2,
-      });
-    }
+  onOpened() {
+    const seq = openSeq;
+    void mountDrawerForm(seq).finally(() => {
+      if (seq === openSeq) {
+        drawerApi.setState({ loading: false });
+      }
+    });
   },
 });
 </script>
 
 <template>
   <Drawer :title="drawerTitle" class="w-full max-w-200">
-    <Form class="menu-drawer-form mx-4" />
+    <Form v-if="showFormContent" class="menu-drawer-form mx-4" />
   </Drawer>
 </template>
 
@@ -344,6 +389,18 @@ const [Drawer, drawerApi] = useVbenDrawer({
 .menu-drawer-form :deep(.ant-form-item-label) {
   flex: 0 0 100px;
   max-width: 100px;
+}
+
+/* 「其它设置」分割线：保持原宽度，改为 0.5px 视觉细线（消除 Antd translateY(50%) 的亚像素发虚） */
+.menu-drawer-form
+  :deep(.ant-divider-horizontal.ant-divider-with-text::before),
+.menu-drawer-form
+  :deep(.ant-divider-horizontal.ant-divider-with-text::after) {
+  height: 1px;
+  background-color: hsl(var(--border));
+  border-block-start: 0;
+  transform: scaleY(0.5);
+  transform-origin: center;
 }
 
 /* 徽标样式：选中后在文案前显示与下拉一致的色块 */

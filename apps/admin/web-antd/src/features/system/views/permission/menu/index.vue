@@ -69,7 +69,6 @@ function moduleDevOnlySuffix(
 
 const [MenuFormDrawer, menuFormDrawerApi] = useVbenDrawer({
   connectedComponent: MenuForm,
-  destroyOnClose: true,
 });
 
 const selectedRows = ref<MenuTreeNode[]>([]);
