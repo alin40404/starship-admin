@@ -34,7 +34,6 @@ const dictAccess = {
 
 const [DictItemsPanel, itemsDrawerApi] = useVbenDrawer({
   connectedComponent: DictItemsDrawer,
-  destroyOnClose: true,
 });
 
 function onCreate() {

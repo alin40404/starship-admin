@@ -2,7 +2,7 @@
 import type { OnActionClickParams, VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { DictItemRow, DictTypeRow } from '#/features/system/api/dict';
 
-import { computed, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { useVbenDrawer } from '@vben/common-ui';
@@ -29,6 +29,8 @@ const dictAccess = {
 };
 
 const activeType = ref<DictTypeRow | null>(null);
+const showGridContent = ref(false);
+let openSeq = 0;
 const itemFormRef = ref<InstanceType<typeof DictItemForm>>();
 const gridWrapRef = useTemplateRef<HTMLElement>('gridWrapRef');
 const { height: gridWrapHeight } = useElementSize(gridWrapRef);
@@ -82,7 +84,7 @@ const [CrudView, crudApi] = useResponsiveCrud<DictItemRow>({
       ajax: {
         query: async ({ page }) => {
           if (!activeType.value) {
-            return { items: [], total: 0 };
+            return { data: [], total: 0 };
           }
           return await fetchDictItemPage({
             dict_type_id: activeType.value.id,
@@ -126,17 +128,40 @@ watch(
   { immediate: true },
 );
 
+async function mountDrawerContent() {
+  const height = Math.max(Math.floor(gridWrapHeight.value), 200);
+  crudApi.gridApi.setGridOptions({ height });
+  showGridContent.value = true;
+  await nextTick();
+}
+
 const [Drawer, drawerApi] = useVbenDrawer({
-  onConfirm() {
-    drawerApi.close();
-  },
+  closeOnClickModal: true,
+  showConfirmButton: false,
   onOpenChange(isOpen: boolean) {
     if (!isOpen) {
+      openSeq++;
+      showGridContent.value = false;
       activeType.value = null;
+      drawerApi.setState({ loading: false });
       return;
     }
+    openSeq++;
     activeType.value = drawerApi.getData<DictTypeRow>();
-    reload();
+    showGridContent.value = false;
+    drawerApi.setState({
+      cancelText: $t('system.shared.close'),
+      loading: true,
+      showConfirmButton: false,
+    });
+  },
+  onOpened() {
+    const seq = openSeq;
+    void mountDrawerContent().finally(() => {
+      if (seq === openSeq) {
+        drawerApi.setState({ loading: false });
+      }
+    });
   },
 });
 </script>
@@ -148,7 +173,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
     content-class="flex min-h-0 flex-1 flex-col overflow-hidden p-2"
   >
     <div ref="gridWrapRef" class="min-h-0 flex-1">
-      <CrudView>
+      <CrudView v-if="showGridContent">
         <template #toolbar-actions>
           <Button
             v-if="dictAccess.can(DICT_PERMISSIONS.CREATE)"
