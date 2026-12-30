@@ -99,6 +99,10 @@ const { paginationList, total, setCurrentPage, currentPage } = usePagination(
   props.pageSize,
 );
 
+watch(keywordDebounce, () => {
+  setCurrentPage(1);
+});
+
 watchEffect(() => {
   currentSelect.value = modelValue.value;
 });
@@ -138,10 +142,11 @@ function onKeywordChange(v: string) {
 
 const searchInputProps = computed(() => {
   return {
+    allowClear: true,
     placeholder: $t('ui.iconPicker.search'),
     [props.modelValueProp]: keyword.value,
     [`onUpdate:${props.modelValueProp}`]: onKeywordChange,
-    class: 'mx-2',
+    class: 'w-full',
   };
 });
 
@@ -161,8 +166,9 @@ defineExpose({ toggleOpenState, open, close });
 <template>
   <VbenPopover
     v-model:open="visible"
-    :content-props="{ align: 'end', alignOffset: -11, sideOffset: 8 }"
-    content-class="p-0 pt-3 w-full"
+    :content-props="{ align: 'start', alignOffset: 0, sideOffset: 8 }"
+    content-class="w-[320px] overflow-visible rounded-[calc(var(--radius)+2px)] border-border/80 p-0 shadow-lg"
+    show-arrow
     trigger-class="w-full"
   >
     <template #trigger>
@@ -210,7 +216,7 @@ defineExpose({ toggleOpenState, open, close });
         v-bind="$attrs"
       />
     </template>
-    <div class="mb-2 flex w-full">
+    <div class="w-full px-3 pt-3 pb-2">
       <component
         v-if="inputComponent"
         :is="inputComponent"
@@ -218,80 +224,87 @@ defineExpose({ toggleOpenState, open, close });
       />
       <Input
         v-else
-        class="mx-2 h-8 w-full"
+        class="h-8 w-full"
         :placeholder="$t('ui.iconPicker.search')"
         v-model="keyword"
       />
     </div>
 
-    <template v-if="paginationList.length > 0">
-      <div class="grid max-h-90 w-full grid-cols-6 justify-items-center">
-        <VbenIconButton
-          v-for="(item, index) in paginationList"
-          :key="index"
-          :tooltip="item"
-          tooltip-side="top"
-          @click="handleClick(item)"
-        >
-          <VbenIcon
-            :class="{
-              'text-primary transition-all': currentSelect === item,
-            }"
-            :icon="item"
-          />
-        </VbenIconButton>
-      </div>
-      <div
-        v-if="total >= pageSize"
-        class="flex-center flex justify-end overflow-hidden border-t py-2 pr-3"
+    <div
+      v-if="paginationList.length > 0"
+      class="grid h-[232px] w-full grid-cols-6 content-start justify-items-center gap-x-1 gap-y-1.5 overflow-y-auto px-3 py-1"
+    >
+      <VbenIconButton
+        v-for="(item, index) in paginationList"
+        :key="index"
+        :class="[
+          'size-8 rounded-[var(--radius)]',
+          currentSelect === item
+            ? 'bg-primary/10 text-primary ring-1 ring-primary/30'
+            : '',
+        ]"
+        :tooltip="item"
+        tooltip-side="top"
+        @click="handleClick(item)"
       >
-        <Pagination
-          :items-per-page="36"
-          :sibling-count="1"
-          :total="total"
-          show-edges
-          size="small"
-          @update:page="handlePageChange"
-        >
-          <PaginationList
-            v-slot="{ items }"
-            class="flex w-full items-center gap-1"
-          >
-            <PaginationFirst class="size-5" />
-            <PaginationPrev class="size-5" />
-            <template v-for="(item, index) in items">
-              <PaginationListItem
-                v-if="item.type === 'page'"
-                :key="index"
-                :value="item.value"
-                as-child
-              >
-                <Button
-                  :variant="item.value === currentPage ? 'default' : 'outline'"
-                  class="size-5 p-0 text-sm"
-                >
-                  {{ item.value }}
-                </Button>
-              </PaginationListItem>
-              <PaginationEllipsis
-                v-else
-                :key="item.type"
-                :index="index"
-                class="size-5"
-              />
-            </template>
-            <PaginationNext class="size-5" />
-            <PaginationLast class="size-5" />
-          </PaginationList>
-        </Pagination>
-      </div>
-    </template>
+        <VbenIcon :icon="item" />
+      </VbenIconButton>
+    </div>
+    <div
+      v-else
+      class="flex-col-center h-[232px] w-full px-3 text-muted-foreground"
+    >
+      <EmptyIcon class="size-10" />
+      <div class="mt-1 text-sm">{{ $t('common.noData') }}</div>
+    </div>
 
-    <template v-else>
-      <div class="flex-col-center min-h-37.5 w-full text-muted-foreground">
-        <EmptyIcon class="size-10" />
-        <div class="mt-1 text-sm">{{ $t('common.noData') }}</div>
-      </div>
-    </template>
+    <div
+      class="flex h-10 shrink-0 items-center justify-center overflow-hidden border-t border-border/60 px-3"
+    >
+      <Pagination
+        v-if="total > pageSize"
+        :items-per-page="pageSize"
+        :page="currentPage"
+        :sibling-count="1"
+        :total="total"
+        show-edges
+        size="small"
+        @update:page="handlePageChange"
+      >
+        <PaginationList
+          v-slot="{ items }"
+          class="flex w-full items-center justify-center gap-0.5"
+        >
+          <PaginationFirst class="size-6 p-0" />
+          <PaginationPrev class="size-6 p-0" />
+          <template v-for="(item, index) in items">
+            <PaginationListItem
+              v-if="item.type === 'page'"
+              :key="index"
+              :value="item.value"
+              as-child
+            >
+              <Button
+                :variant="item.value === currentPage ? 'default' : 'outline'"
+                class="h-6 min-w-6 px-1 text-xs"
+              >
+                {{ item.value }}
+              </Button>
+            </PaginationListItem>
+            <PaginationEllipsis
+              v-else
+              :key="item.type"
+              :index="index"
+              class="size-6"
+            />
+          </template>
+          <PaginationNext class="size-6 p-0" />
+          <PaginationLast class="size-6 p-0" />
+        </PaginationList>
+      </Pagination>
+      <span v-else class="text-xs text-muted-foreground">
+        {{ total }} / {{ currentList.length }}
+      </span>
+    </div>
   </VbenPopover>
 </template>
