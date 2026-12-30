@@ -400,7 +400,16 @@ async function handleFilterPanelReset() {
   await reloadWithMergedValues(true);
 }
 
+const resetSpinning = ref(false);
+let resetSpinTimer: ReturnType<typeof setTimeout> | null = null;
+
 async function handleSearchReset() {
+  if (resetSpinTimer) {
+    clearTimeout(resetSpinTimer);
+    resetSpinTimer = null;
+  }
+  const startedAt = Date.now();
+  resetSpinning.value = true;
   const prevValues = await getMergedSearchValues();
   // 拦住 submitOnChange，避免与下面手动 reload 重复请求
   skipSearchSubmit.value = true;
@@ -421,6 +430,15 @@ async function handleSearchReset() {
     await new Promise((resolve) => setTimeout(resolve, 320));
   } finally {
     skipSearchSubmit.value = false;
+    const remain = Math.max(0, 450 - (Date.now() - startedAt));
+    if (remain > 0) {
+      resetSpinTimer = setTimeout(() => {
+        resetSpinning.value = false;
+        resetSpinTimer = null;
+      }, remain);
+    } else {
+      resetSpinning.value = false;
+    }
   }
 }
 
@@ -753,6 +771,10 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  if (resetSpinTimer) {
+    clearTimeout(resetSpinTimer);
+    resetSpinTimer = null;
+  }
   window.removeEventListener('resize', onFilterPanelReposition);
   window.removeEventListener('scroll', onFilterPanelReposition, true);
   formApi?.unmount?.();
@@ -890,7 +912,12 @@ onUnmounted(() => {
                     @click="handleSearchReset"
                   >
                     <template #icon>
-                      <RotateCcw class="size-4" />
+                      <RotateCcw
+                        class="size-4"
+                        :class="{
+                          'search-reset-icon--spinning': resetSpinning,
+                        }"
+                      />
                     </template>
                     {{ $t('common.reset') }}
                   </component>

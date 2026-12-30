@@ -169,6 +169,8 @@ export function useColumns(
         name: 'CellOperation',
         options: [
           {
+            class: (row: ExceptionLogRow) =>
+              row.is_read === 1 ? '!text-muted-foreground' : '',
             code: 'detail',
             show: () => access.can(MONITOR_EXCEPTION_LOG_PERMISSIONS.QUERY),
             text: $t('monitor.shared.detail'),
