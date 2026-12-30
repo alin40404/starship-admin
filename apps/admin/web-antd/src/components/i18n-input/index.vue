@@ -1,5 +1,9 @@
 <script lang="ts" setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import type { ActiveLanguageItem } from '#/composables/use-active-languages';
+
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+
+import { preferences } from '@vben/preferences';
 
 import { Input, Textarea } from 'ant-design-vue';
 
@@ -34,25 +38,127 @@ const emits = defineEmits<{
 const { activeLanguages, ensureActiveLanguages } = useActiveLanguages();
 const currentCode = ref<string>('');
 const tabListRef = ref<HTMLDivElement>();
+let stripResizeObserver: null | ResizeObserver = null;
+let lastStripWidth = 0;
+
+function scrollActiveTabIntoView(behavior: ScrollBehavior = 'auto') {
+  const container = tabListRef.value;
+  if (!container || container.clientWidth <= 0) return;
+  const activeBtn = container.querySelector<HTMLElement>(
+    '[aria-selected="true"]',
+  );
+  if (!activeBtn) return;
+
+  const containerRect = container.getBoundingClientRect();
+  const btnRect = activeBtn.getBoundingClientRect();
+  const btnLeftInContent =
+    btnRect.left - containerRect.left + container.scrollLeft;
+  const btnRightInContent = btnLeftInContent + btnRect.width;
+  const viewLeft = container.scrollLeft;
+  const viewRight = viewLeft + container.clientWidth;
+
+  if (
+    behavior === 'smooth' &&
+    btnLeftInContent >= viewLeft &&
+    btnRightInContent <= viewRight
+  ) {
+    return;
+  }
+
+  const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
+  const targetLeft = btnLeftInContent - (container.clientWidth - btnRect.width) / 2;
+  const clamped = Math.min(maxScroll, Math.max(0, targetLeft));
+  container.scrollTo({ behavior, left: clamped });
+}
+
+function scheduleScrollActiveTab(behavior: ScrollBehavior = 'auto') {
+  void nextTick(() => {
+    requestAnimationFrame(() => {
+      scrollActiveTabIntoView(behavior);
+    });
+  });
+}
 
 const currentLang = computed(() =>
   activeLanguages.value.find((item) => item.code === currentCode.value),
 );
+
+function findMatchingLanguageCode(
+  langs: ActiveLanguageItem[],
+  locale?: string,
+): string {
+  const normalized = locale?.trim().toLowerCase();
+  if (!normalized) return '';
+  const exact = langs.find((item) => item.code === locale?.trim());
+  if (exact) return exact.code;
+  const ci = langs.find((item) => item.code.toLowerCase() === normalized);
+  return ci ? ci.code : '';
+}
+
+function resolvePreferredCode(langs: ActiveLanguageItem[]): string {
+  if (langs.length === 0) return '';
+  const matched = findMatchingLanguageCode(langs, preferences.app.locale);
+  if (matched) return matched;
+  const def = langs.find((item) => item.is_default === 1) || langs[0];
+  return def ? def.code : '';
+}
 
 watch(
   activeLanguages,
   (langs) => {
     if (langs.length === 0) return;
     if (!langs.some((item) => item.code === currentCode.value)) {
-      const def = langs.find((item) => item.is_default === 1) || langs[0];
-      currentCode.value = def ? def.code : '';
+      currentCode.value = resolvePreferredCode(langs);
     }
   },
   { immediate: true },
 );
 
+watch(
+  () => preferences.app.locale,
+  (locale) => {
+    const matched = findMatchingLanguageCode(activeLanguages.value, locale);
+    if (matched) {
+      currentCode.value = matched;
+    }
+  },
+);
+
+watch(
+  [currentCode, () => activeLanguages.value.length],
+  ([code, len], [, prevLen]) => {
+    if (!code || len === 0) return;
+    scheduleScrollActiveTab(prevLen && prevLen > 0 ? 'smooth' : 'auto');
+  },
+);
+
+watch(
+  tabListRef,
+  (el) => {
+    stripResizeObserver?.disconnect();
+    stripResizeObserver = null;
+    lastStripWidth = 0;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    stripResizeObserver = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width ?? el.clientWidth;
+      if (lastStripWidth === 0 && width > 0) {
+        scheduleScrollActiveTab('auto');
+      }
+      lastStripWidth = width;
+    });
+    stripResizeObserver.observe(el);
+  },
+  { flush: 'post' },
+);
+
 onMounted(() => {
   void ensureActiveLanguages();
+  scheduleScrollActiveTab('auto');
+});
+
+onBeforeUnmount(() => {
+  stripResizeObserver?.disconnect();
+  stripResizeObserver = null;
 });
 
 const currentText = computed(() => {
@@ -65,14 +171,8 @@ function hasValue(code: string): boolean {
   return typeof val === 'string' && val.trim() !== '';
 }
 
-function selectLanguage(code: string, event: MouseEvent) {
+function selectLanguage(code: string) {
   currentCode.value = code;
-  const target = event.currentTarget as HTMLElement | null;
-  target?.scrollIntoView({
-    behavior: 'smooth',
-    block: 'nearest',
-    inline: 'nearest',
-  });
 }
 
 function onTabWheel(event: WheelEvent) {
@@ -123,7 +223,7 @@ const resolvedPlaceholder = computed(() => {
             ? 'border-primary bg-primary/10 font-medium text-primary'
             : 'border-border bg-muted/40 text-muted-foreground hover:text-foreground'
         "
-        @click="selectLanguage(lang.code, $event)"
+        @click="selectLanguage(lang.code)"
       >
         <span
           class="size-1.5 rounded-full"
