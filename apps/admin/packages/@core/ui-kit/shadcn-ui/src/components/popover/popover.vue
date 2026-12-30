@@ -169,12 +169,29 @@ const contentStyle = computed(() => {
         v-bind="mergedContentProps"
       >
         <slot></slot>
-        <PopoverArrow
-          v-if="showArrow"
-          :height="6"
-          :width="12"
-          class="fill-popover stroke-border stroke-1"
-        />
+        <PopoverArrow v-if="showArrow" as-child :height="6" :width="12">
+          <svg
+            aria-hidden="true"
+            class="vben-popover-arrow block overflow-visible"
+            height="6"
+            viewBox="0 0 12 6"
+            width="12"
+          >
+            <!-- 填充层向弹层内延伸 1.5px 遮盖弹层 1px 边框，消除箭头底部横线 -->
+            <path
+              class="fill-popover"
+              d="M 0.5 -1.5 L 11.5 -1.5 L 11.5 0 L 6 5.5 L 0.5 0 Z"
+            />
+            <!-- 仅描两条斜边，起点落在弹层边框中线 (y=-0.5) 无缝衔接 -->
+            <path
+              class="fill-none stroke-border"
+              d="M 0 -0.5 L 6 5.5 L 12 -0.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1"
+            />
+          </svg>
+        </PopoverArrow>
       </PopoverContent>
     </PopoverTrigger>
   </PopoverRoot>
@@ -185,7 +202,7 @@ const contentStyle = computed(() => {
  * PopoverArrow 的定位写在外层 span 的 inline left 上，
  * class/style 只会落到内部 svg，所以用变量 + :has 给 span 加偏移。
  */
-.vben-popover--arrow-offset-x > span:has(> svg.fill-popover) {
+.vben-popover--arrow-offset-x > span:has(> svg.vben-popover-arrow) {
   margin-left: var(--vben-popover-arrow-offset-x, 0);
 }
 </style>

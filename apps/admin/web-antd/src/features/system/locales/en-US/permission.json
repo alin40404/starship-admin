@@ -135,6 +135,7 @@
     "icon": "Icon",
     "activeIcon": "Active Icon",
     "badgeType": "Badge Type",
+    "badgeNone": "None",
     "badgeDot": "Dot",
     "badgeText": "Text",
     "badge": "Badge Content",

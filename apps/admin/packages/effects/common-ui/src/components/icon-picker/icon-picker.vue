@@ -167,7 +167,7 @@ defineExpose({ toggleOpenState, open, close });
   <VbenPopover
     v-model:open="visible"
     :content-props="{ align: 'start', alignOffset: 0, sideOffset: 8 }"
-    content-class="w-[320px] overflow-visible rounded-[calc(var(--radius)+2px)] border-border/80 p-0 shadow-lg"
+    content-class="w-[320px] overflow-visible rounded-[calc(var(--radius)+2px)] border-border p-0 shadow-lg"
     show-arrow
     trigger-class="w-full"
   >
