@@ -4,6 +4,7 @@ import type { ThemeDetail, ThemeRow } from '#/features/system/api/dev-theme';
 import { computed, ref } from 'vue';
 
 import { useVbenModal } from '@vben/common-ui';
+import { IconifyIcon } from '@vben/icons';
 import { formatDateTime } from '@vben/utils';
 
 import { Button, message, Tag } from 'ant-design-vue';
@@ -24,7 +25,7 @@ import ThemeCover from './theme-cover.vue';
 
 const props = defineProps<{
   access: ThemeAccessChecker;
-  busy?: boolean;
+  busyActions?: Record<string, string>;
 }>();
 
 const emit = defineEmits<{
@@ -102,6 +103,20 @@ function canSwitch(row: ThemeRow) {
     props.access.can(THEME_PERMISSIONS.SWITCH) &&
     row.status === THEME_STATUS.ENABLED &&
     !row.is_active
+  );
+}
+
+function isActionLoading(code: string) {
+  return Boolean(
+    detail.value && props.busyActions?.[detail.value.slug] === code,
+  );
+}
+
+function isOtherActionBusy(code: string) {
+  return Boolean(
+    detail.value &&
+      props.busyActions?.[detail.value.slug] &&
+      props.busyActions[detail.value.slug] !== code,
   );
 }
 
@@ -208,13 +223,13 @@ defineExpose({ close, closeIfOpen, open: show, refreshIfOpen });
             </Tag>
           </div>
 
-          <p class="theme-hero__desc">
-            {{ detail.description || $t('dev.themes.noDescription') }}
-          </p>
-
           <div class="theme-hero__meta">
             {{ $t('dev.shared.author') }}：{{ detail.author || '—' }}
           </div>
+
+          <p class="theme-hero__desc">
+            {{ detail.description || $t('dev.themes.noDescription') }}
+          </p>
         </div>
       </section>
 
@@ -266,7 +281,11 @@ defineExpose({ close, closeIfOpen, open: show, refreshIfOpen });
         <details class="manifest-collapse">
           <summary class="manifest-collapse__summary">
             <span class="manifest-collapse__title">
-              {{ $t('dev.shared.rawManifest') }} · theme.json
+              <IconifyIcon
+                class="manifest-collapse__chevron"
+                icon="lucide:chevron-right"
+              />
+              <span>{{ $t('dev.shared.rawManifest') }} · theme.json</span>
             </span>
             <Button
               class="shrink-0"
@@ -288,7 +307,8 @@ defineExpose({ close, closeIfOpen, open: show, refreshIfOpen });
           <Button
             v-if="canDelete(detail)"
             danger
-            :disabled="busy"
+            :disabled="isOtherActionBusy('delete')"
+            :loading="isActionLoading('delete')"
             @click="emitAction('delete')"
           >
             {{ $t('dev.themes.delete') }}
@@ -296,7 +316,8 @@ defineExpose({ close, closeIfOpen, open: show, refreshIfOpen });
           <Button
             v-if="canUninstall(detail)"
             danger
-            :disabled="busy"
+            :disabled="isOtherActionBusy('uninstall')"
+            :loading="isActionLoading('uninstall')"
             @click="emitAction('uninstall')"
           >
             {{ $t('dev.shared.uninstall') }}
@@ -304,7 +325,8 @@ defineExpose({ close, closeIfOpen, open: show, refreshIfOpen });
           <Button
             v-if="canDisable(detail)"
             class="detail-btn--warning"
-            :disabled="busy"
+            :disabled="isOtherActionBusy('disable')"
+            :loading="isActionLoading('disable')"
             @click="emitAction('disable')"
           >
             {{ $t('dev.shared.disable') }}
@@ -312,7 +334,8 @@ defineExpose({ close, closeIfOpen, open: show, refreshIfOpen });
           <Button
             v-if="canEnable(detail)"
             class="detail-btn--success"
-            :loading="busy"
+            :disabled="isOtherActionBusy('enable')"
+            :loading="isActionLoading('enable')"
             type="primary"
             @click="emitAction('enable')"
           >
@@ -320,7 +343,8 @@ defineExpose({ close, closeIfOpen, open: show, refreshIfOpen });
           </Button>
           <Button
             v-if="canSwitch(detail)"
-            :loading="busy"
+            :disabled="isOtherActionBusy('switch')"
+            :loading="isActionLoading('switch')"
             type="primary"
             @click="emitAction('switch')"
           >
@@ -328,7 +352,8 @@ defineExpose({ close, closeIfOpen, open: show, refreshIfOpen });
           </Button>
           <Button
             v-if="canInstall(detail)"
-            :loading="busy"
+            :disabled="isOtherActionBusy('install')"
+            :loading="isActionLoading('install')"
             type="primary"
             @click="emitAction('install')"
           >
@@ -422,7 +447,6 @@ defineExpose({ close, closeIfOpen, open: show, refreshIfOpen });
 }
 
 .theme-hero__meta {
-  margin-top: auto;
   color: hsl(var(--muted-foreground));
   font-size: var(--admin-font-search-sm, calc(var(--font-size-base, 16px) * 12 / 16));
 }
@@ -499,16 +523,21 @@ defineExpose({ close, closeIfOpen, open: show, refreshIfOpen });
   display: none;
 }
 
-.manifest-collapse__title::before {
-  display: inline-block;
-  margin-right: 6px;
+.manifest-collapse__title {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.manifest-collapse__chevron {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
   color: hsl(var(--muted-foreground));
-  font-size: var(--admin-font-search-xs, calc(var(--font-size-base, 16px) * 11 / 16));
-  content: '▸';
   transition: transform 0.15s ease;
 }
 
-.manifest-collapse[open] .manifest-collapse__title::before {
+.manifest-collapse[open] .manifest-collapse__chevron {
   transform: rotate(90deg);
 }
 

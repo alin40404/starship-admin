@@ -4,9 +4,11 @@ namespace Starship\Core\Plugin;
 
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
 use InvalidArgumentException;
 use RuntimeException;
 use Starship\Core\Models\Plugin as PluginModel;
+use Starship\Core\Models\PluginConfig;
 use Starship\Core\Module\ModuleManager;
 
 class PluginLifecycle
@@ -121,6 +123,67 @@ class PluginLifecycle
         ]);
 
         return $this->refreshPlugin($slug);
+    }
+
+    /**
+     * 物理删除插件：清空库记录/配置并移除 plugins/{slug} 目录。
+     * 须为未安装状态；受保护插件不可删。
+     */
+    public function delete(string $slug): void
+    {
+        $plugin = $this->requirePlugin($slug);
+        $slug = $plugin->slug();
+
+        $protected = array_map(
+            static fn ($s) => strtolower((string) $s),
+            is_array(config('starship.protected_plugins'))
+                ? config('starship.protected_plugins')
+                : [],
+        );
+        if (in_array(strtolower($slug), $protected, true)) {
+            throw new InvalidArgumentException("受保护插件不可删除：{$slug}");
+        }
+
+        $record = PluginModel::query()->where('slug', $slug)->first();
+        if ($record !== null && (int) $record->status !== Plugin::STATUS_DISCOVERED) {
+            throw new InvalidArgumentException("请先卸载插件后再删除：{$slug}");
+        }
+
+        $this->removePublicPluginLink($slug);
+
+        $directory = $plugin->directory();
+        if (File::isDirectory($directory)) {
+            File::deleteDirectory($directory);
+        }
+
+        PluginConfig::query()->where('plugin_slug', $slug)->delete();
+
+        if ($record !== null) {
+            $record->delete();
+        }
+    }
+
+    protected function removePublicPluginLink(string $slug): void
+    {
+        $publicRoot = public_path('plugins'.DIRECTORY_SEPARATOR.$slug);
+        if (! file_exists($publicRoot) && ! is_link($publicRoot)) {
+            return;
+        }
+
+        $assets = $publicRoot.DIRECTORY_SEPARATOR.'assets';
+        if (is_link($assets)) {
+            File::delete($assets);
+        } elseif (PHP_OS_FAMILY === 'Windows' && is_dir($assets)) {
+            exec(sprintf('cmd /c rmdir %s', escapeshellarg($assets)));
+        } elseif (File::isDirectory($assets)) {
+            File::deleteDirectory($assets);
+        }
+
+        if (is_link($publicRoot)) {
+            File::delete($publicRoot);
+        } elseif (File::isDirectory($publicRoot)) {
+            File::deleteDirectory($publicRoot);
+        }
     }
 
     protected function requirePlugin(string $slug): Plugin

@@ -2,9 +2,12 @@
 
 namespace Modules\System\App\Services;
 
+use Illuminate\Support\Facades\File;
 use Modules\System\App\Support\SystemI18n;
 use Starship\Core\Event\EventDispatcherInterface;
 use Starship\Core\Events\PluginDescriptionResolving;
+use Starship\Core\Models\Plugin as PluginModel;
+use Starship\Core\Models\PluginConfig;
 use Starship\Core\Plugin\Plugin;
 use Starship\Core\Plugin\PluginConfigRepository;
 use Starship\Core\Plugin\PluginLifecycle;
@@ -100,6 +103,63 @@ class PluginService
         return $this->formatPlugin($plugin);
     }
 
+    public function delete(string $slug): void
+    {
+        if (method_exists($this->pluginLifecycle, 'delete')) {
+            $this->pluginLifecycle->delete($slug);
+
+            return;
+        }
+
+        // 兼容尚未升级 starship-admin/core 的应用（如 vanzbon-prm）
+        $plugin = $this->requirePlugin($slug);
+        $slug = $plugin->slug();
+
+        $protected = array_map(
+            static fn ($s) => strtolower((string) $s),
+            is_array(config('starship.protected_plugins'))
+                ? config('starship.protected_plugins')
+                : [],
+        );
+        if (in_array(strtolower($slug), $protected, true)) {
+            throw new \InvalidArgumentException("受保护插件不可删除：{$slug}");
+        }
+
+        $record = PluginModel::query()->where('slug', $slug)->first();
+        if ($record !== null && (int) $record->status !== Plugin::STATUS_DISCOVERED) {
+            throw new \InvalidArgumentException("请先卸载插件后再删除：{$slug}");
+        }
+
+        $publicRoot = public_path('plugins'.DIRECTORY_SEPARATOR.$slug);
+        if (file_exists($publicRoot) || is_link($publicRoot)) {
+            $assets = $publicRoot.DIRECTORY_SEPARATOR.'assets';
+            if (is_link($assets)) {
+                File::delete($assets);
+            } elseif (PHP_OS_FAMILY === 'Windows' && is_dir($assets)) {
+                exec(sprintf('cmd /c rmdir %s', escapeshellarg($assets)));
+            } elseif (File::isDirectory($assets)) {
+                File::deleteDirectory($assets);
+            }
+
+            if (is_link($publicRoot)) {
+                File::delete($publicRoot);
+            } elseif (File::isDirectory($publicRoot)) {
+                File::deleteDirectory($publicRoot);
+            }
+        }
+
+        $directory = $plugin->directory();
+        if (File::isDirectory($directory)) {
+            File::deleteDirectory($directory);
+        }
+
+        PluginConfig::query()->where('plugin_slug', $slug)->delete();
+
+        if ($record !== null) {
+            $record->delete();
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -191,6 +251,13 @@ class PluginService
         $translatedStatus = __($statusKey);
         $statusLabel = $translatedStatus !== $statusKey ? (string) $translatedStatus : $plugin->statusLabel();
 
+        $protected = array_map(
+            static fn ($s) => strtolower((string) $s),
+            is_array(config('starship.protected_plugins'))
+                ? config('starship.protected_plugins')
+                : [],
+        );
+
         $titleMap = SystemI18n::extractManifestFieldMap($manifest, 'title', $plugin->title());
         $descriptionMap = SystemI18n::extractManifestFieldMap($manifest, 'description', $plugin->description() ?? '');
 
@@ -213,6 +280,8 @@ class PluginService
             'status_label' => $statusLabel,
             'enabled' => $plugin->isEnabled(),
             'installed' => $plugin->isInstalled(),
+            'deletable' => $status === Plugin::STATUS_DISCOVERED
+                && ! in_array(strtolower($plugin->slug()), $protected, true),
             'has_config' => $plugin->configPath() !== null,
             'providers' => $plugin->providers(),
             'providers_count' => count($plugin->providers()),

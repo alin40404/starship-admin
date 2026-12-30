@@ -51,6 +51,7 @@ export interface PluginRow {
   status_label: string;
   enabled: boolean;
   installed: boolean;
+  deletable?: boolean;
   has_config: boolean;
   providers: string[];
   providers_count: number;
@@ -113,6 +114,10 @@ export function disablePlugin(slug: string) {
 
 export function uninstallPlugin(slug: string) {
   return requestClient.post<PluginRow>(`/dev/plugins/${slug}/uninstall`);
+}
+
+export function deletePlugin(slug: string) {
+  return requestClient.post<null>(`/dev/plugins/${slug}/delete`);
 }
 
 export function updatePluginConfig(slug: string, payload: Record<string, unknown>) {

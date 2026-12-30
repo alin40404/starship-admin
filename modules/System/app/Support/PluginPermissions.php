@@ -19,6 +19,8 @@ final class PluginPermissions
 
     public const UNINSTALL = 'system.plugins.uninstall';
 
+    public const DELETE = 'system.plugins.delete';
+
     public const CONFIG = 'system.plugins.config';
 
     /**
@@ -34,6 +36,7 @@ final class PluginPermissions
             ['name' => 'Disable', 'title' => '禁用', 'permission' => self::DISABLE, 'sort' => 5],
             ['name' => 'Uninstall', 'title' => '卸载', 'permission' => self::UNINSTALL, 'sort' => 6],
             ['name' => 'Config', 'title' => '配置', 'permission' => self::CONFIG, 'sort' => 7],
+            ['name' => 'Delete', 'title' => '删除', 'permission' => self::DELETE, 'sort' => 8],
         ];
     }
 }

@@ -63,6 +63,7 @@ return [
     'plugin_enabled' => '已启用',
     'plugin_disabled' => '已禁用',
     'plugin_uninstalled' => '卸载成功',
+    'plugin_deleted' => '插件已删除',
     'theme_discover_done' => '主题发现完成',
     'theme_installed' => '安装成功',
     'theme_enabled' => '已启用',

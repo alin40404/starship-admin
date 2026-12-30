@@ -70,6 +70,17 @@ class PluginController extends Controller
         }
     }
 
+    public function delete(string $slug, PluginService $pluginService): JsonResponse
+    {
+        try {
+            $pluginService->delete($slug);
+
+            return ApiResponse::success(null, __('system::messages.plugin_deleted'));
+        } catch (InvalidArgumentException $exception) {
+            return ApiResponse::error($exception->getMessage(), 422);
+        }
+    }
+
     public function config(string $slug, PluginService $pluginService): JsonResponse
     {
         try {

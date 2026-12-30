@@ -14,6 +14,7 @@ import { preferences } from '@vben/preferences';
 import { Button, Input, message, Modal, Spin } from 'ant-design-vue';
 
 import {
+  deletePlugin,
   disablePlugin,
   enablePlugin,
   fetchPlugins,
@@ -21,8 +22,8 @@ import {
   uninstallPlugin,
 } from '#/features/system/api/dev-plugin';
 import {
+  getPluginTypeIconColor,
   PLUGIN_PERMISSIONS,
-  PLUGIN_STATUS,
 } from '#/features/system/constants/plugin-permissions';
 import { $t } from '#/locales';
 
@@ -34,13 +35,12 @@ const detailDrawerRef = ref<InstanceType<typeof DetailDrawer>>();
 const configDrawerRef = ref<InstanceType<typeof ConfigDrawer>>();
 const loading = ref(false);
 const refreshing = ref(false);
-const actionBusy = ref(false);
+const busyActions = ref<Record<string, string>>({});
 let spinTimer: ReturnType<typeof setTimeout> | null = null;
 const keyword = ref('');
 const typeFilter = ref('all');
 const allRows = ref<PluginRow[]>([]);
 const typeCatalog = ref<PluginTypeOption[]>([]);
-const statusLoading = ref<Record<string, boolean>>({});
 
 const { hasAccessByCodes } = useAccess();
 
@@ -132,7 +132,7 @@ async function reload() {
     typeCatalog.value = result.types;
   } finally {
     loading.value = false;
-    const remain = Math.max(0, 360 - (Date.now() - startedAt));
+    const remain = Math.max(0, 320 - (Date.now() - startedAt));
     if (remain > 0) {
       spinTimer = setTimeout(() => {
         refreshing.value = false;
@@ -145,20 +145,29 @@ async function reload() {
 }
 
 async function runAction(
+  slug: string,
+  code: string,
   action: () => Promise<unknown>,
   successMessage: string,
-  refreshDetailSlug?: string,
+  options?: { closeDetailSlug?: string; refreshDetailSlug?: string },
 ) {
-  actionBusy.value = true;
+  if (busyActions.value[slug]) {
+    return;
+  }
+  busyActions.value = { ...busyActions.value, [slug]: code };
   try {
     await action();
     message.success(successMessage);
     await reload();
-    if (refreshDetailSlug) {
-      await detailDrawerRef.value?.refreshIfOpen(refreshDetailSlug);
+    if (options?.closeDetailSlug) {
+      detailDrawerRef.value?.closeIfOpen(options.closeDetailSlug);
+    } else if (options?.refreshDetailSlug) {
+      await detailDrawerRef.value?.refreshIfOpen(options.refreshDetailSlug);
     }
   } finally {
-    actionBusy.value = false;
+    const next = { ...busyActions.value };
+    delete next[slug];
+    busyActions.value = next;
   }
 }
 
@@ -191,20 +200,40 @@ function onAction(code: string, row: PluginRow) {
   }
 
   if (code === 'enable') {
-    void onStatusChange(true, row);
+    void runAction(
+      row.slug,
+      'enable',
+      () => enablePlugin(row.slug),
+      $t('dev.plugins.enabledSuccess'),
+      { refreshDetailSlug: row.slug },
+    );
     return;
   }
 
   if (code === 'disable') {
-    void onStatusChange(false, row);
+    confirmAction(
+      $t('dev.shared.disablePluginTitle'),
+      $t('dev.shared.disablePluginConfirm', [row.title || row.name]),
+      async () => {
+        await runAction(
+          row.slug,
+          'disable',
+          () => disablePlugin(row.slug),
+          $t('dev.plugins.disabledSuccess'),
+          { refreshDetailSlug: row.slug },
+        );
+      },
+    );
     return;
   }
 
   if (code === 'install') {
     void runAction(
+      row.slug,
+      'install',
       () => installPlugin(row.slug),
       $t('dev.shared.installSuccess'),
-      row.slug,
+      { refreshDetailSlug: row.slug },
     );
     return;
   }
@@ -215,60 +244,31 @@ function onAction(code: string, row: PluginRow) {
       $t('dev.shared.uninstallPluginConfirm', [row.title || row.name]),
       async () => {
         await runAction(
+          row.slug,
+          'uninstall',
           () => uninstallPlugin(row.slug),
           $t('dev.shared.uninstallSuccess'),
-          row.slug,
+          { refreshDetailSlug: row.slug },
         );
       },
     );
-  }
-}
-
-async function onStatusChange(enabled: boolean, row: PluginRow) {
-  if (statusLoading.value[row.slug]) {
     return;
   }
 
-  const nextEnabled = enabled;
-  const currentlyEnabled = row.status === PLUGIN_STATUS.ENABLED;
-
-  if (nextEnabled === currentlyEnabled) {
-    return;
-  }
-
-  if (!nextEnabled) {
+  if (code === 'delete') {
     confirmAction(
-      $t('dev.shared.disablePluginTitle'),
-      $t('dev.shared.disablePluginConfirm', [row.title || row.name]),
+      $t('dev.plugins.deleteTitle'),
+      $t('dev.plugins.deleteConfirm', [row.title || row.name]),
       async () => {
-        statusLoading.value = { ...statusLoading.value, [row.slug]: true };
-        try {
-          await runAction(
-            () => disablePlugin(row.slug),
-            $t('dev.plugins.disabledSuccess'),
-            row.slug,
-          );
-        } finally {
-          const next = { ...statusLoading.value };
-          delete next[row.slug];
-          statusLoading.value = next;
-        }
+        await runAction(
+          row.slug,
+          'delete',
+          () => deletePlugin(row.slug),
+          $t('dev.plugins.deleteSuccess'),
+          { closeDetailSlug: row.slug },
+        );
       },
     );
-    return;
-  }
-
-  statusLoading.value = { ...statusLoading.value, [row.slug]: true };
-  try {
-    await runAction(
-      () => enablePlugin(row.slug),
-      $t('dev.plugins.enabledSuccess'),
-      row.slug,
-    );
-  } finally {
-    const next = { ...statusLoading.value };
-    delete next[row.slug];
-    statusLoading.value = next;
   }
 }
 
@@ -298,7 +298,7 @@ watch(
       <DetailDrawer
         ref="detailDrawerRef"
         :access="pluginAccess"
-        :busy="actionBusy"
+        :busy-actions="busyActions"
         @action="onAction"
       />
       <ConfigDrawer
@@ -327,6 +327,7 @@ watch(
                 <IconifyIcon
                   class="plugin-type-aside__icon"
                   :icon="typeIcon(item.value)"
+                  :style="{ color: getPluginTypeIconColor(item.value) }"
                 />
                 <span class="plugin-type-aside__label">{{ item.label }}</span>
               </span>
@@ -376,11 +377,10 @@ watch(
             </div>
             <FlowView
               :access="pluginAccess"
+              :busy-actions="busyActions"
               :loading="loading && allRows.length === 0"
               :rows="filteredRows"
-              :status-loading="statusLoading"
               @action="onAction"
-              @status-change="onStatusChange"
             />
           </div>
         </div>
@@ -472,10 +472,6 @@ watch(
   color: hsl(var(--muted-foreground));
 }
 
-.plugin-type-aside__item.is-active .plugin-type-aside__icon {
-  color: hsl(var(--primary));
-}
-
 .plugin-type-aside__label {
   min-width: 0;
   overflow: hidden;
@@ -563,7 +559,7 @@ watch(
 }
 
 .refresh-icon--spinning {
-  animation: refresh-spin 0.36s linear infinite;
+  animation: refresh-spin 0.32s linear infinite;
 }
 
 @keyframes refresh-spin {
@@ -572,7 +568,7 @@ watch(
   }
 
   to {
-    transform: rotate(360deg);
+    transform: rotate(180deg);
   }
 }
 

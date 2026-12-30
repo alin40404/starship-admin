@@ -28,7 +28,7 @@ import FlowView from './modules/flow-view.vue';
 const detailDrawerRef = ref<InstanceType<typeof DetailDrawer>>();
 const loading = ref(false);
 const refreshing = ref(false);
-const actionBusy = ref(false);
+const busyActions = ref<Record<string, string>>({});
 let spinTimer: ReturnType<typeof setTimeout> | null = null;
 const keyword = ref('');
 const allRows = ref<ThemeRow[]>([]);
@@ -73,7 +73,7 @@ async function reload() {
     allRows.value = await fetchThemes();
   } finally {
     loading.value = false;
-    const remain = Math.max(0, 360 - (Date.now() - startedAt));
+    const remain = Math.max(0, 320 - (Date.now() - startedAt));
     if (remain > 0) {
       spinTimer = setTimeout(() => {
         refreshing.value = false;
@@ -86,11 +86,16 @@ async function reload() {
 }
 
 async function runAction(
+  slug: string,
+  code: string,
   action: () => Promise<unknown>,
   successMessage: string,
   options?: { closeDetailSlug?: string; refreshDetailSlug?: string },
 ) {
-  actionBusy.value = true;
+  if (busyActions.value[slug]) {
+    return;
+  }
+  busyActions.value = { ...busyActions.value, [slug]: code };
   try {
     await action();
     message.success(successMessage);
@@ -101,7 +106,9 @@ async function runAction(
       await detailDrawerRef.value?.refreshIfOpen(options.refreshDetailSlug);
     }
   } finally {
-    actionBusy.value = false;
+    const next = { ...busyActions.value };
+    delete next[slug];
+    busyActions.value = next;
   }
 }
 
@@ -129,6 +136,8 @@ function onAction(code: string, row: ThemeRow) {
 
   if (code === 'install') {
     void runAction(
+      row.slug,
+      'install',
       () => installTheme(row.slug),
       $t('dev.shared.installSuccess'),
       { refreshDetailSlug: row.slug },
@@ -138,6 +147,8 @@ function onAction(code: string, row: ThemeRow) {
 
   if (code === 'enable') {
     void runAction(
+      row.slug,
+      'enable',
       () => enableTheme(row.slug),
       $t('dev.themes.enabledSuccess'),
       { refreshDetailSlug: row.slug },
@@ -151,6 +162,8 @@ function onAction(code: string, row: ThemeRow) {
       $t('dev.themes.switchConfirm', [row.title]),
       async () => {
         await runAction(
+          row.slug,
+          'switch',
           () => switchTheme(row.slug, row.type),
           $t('dev.themes.switchedSuccess'),
           { refreshDetailSlug: row.slug },
@@ -166,6 +179,8 @@ function onAction(code: string, row: ThemeRow) {
       $t('dev.themes.disableConfirm', [row.title]),
       async () => {
         await runAction(
+          row.slug,
+          'disable',
           () => disableTheme(row.slug),
           $t('dev.themes.disabledSuccess'),
           { refreshDetailSlug: row.slug },
@@ -181,6 +196,8 @@ function onAction(code: string, row: ThemeRow) {
       $t('dev.themes.uninstallConfirm', [row.title]),
       async () => {
         await runAction(
+          row.slug,
+          'uninstall',
           () => uninstallTheme(row.slug),
           $t('dev.shared.uninstallSuccess'),
           { refreshDetailSlug: row.slug },
@@ -196,6 +213,8 @@ function onAction(code: string, row: ThemeRow) {
       $t('dev.themes.deleteConfirm', [row.title]),
       async () => {
         await runAction(
+          row.slug,
+          'delete',
           () => deleteTheme(row.slug),
           $t('dev.themes.deleteSuccess'),
           { closeDetailSlug: row.slug },
@@ -231,7 +250,7 @@ watch(
       <DetailDrawer
         ref="detailDrawerRef"
         :access="themeAccess"
-        :busy="actionBusy"
+        :busy-actions="busyActions"
         @action="onAction"
       />
 
@@ -278,6 +297,7 @@ watch(
           </div>
           <FlowView
             :access="themeAccess"
+            :busy-actions="busyActions"
             :loading="loading && allRows.length === 0"
             :rows="filteredRows"
             @action="onAction"
@@ -328,7 +348,7 @@ watch(
 }
 
 .refresh-icon--spinning {
-  animation: refresh-spin 0.36s linear infinite;
+  animation: refresh-spin 0.32s linear infinite;
 }
 
 @keyframes refresh-spin {
@@ -337,7 +357,7 @@ watch(
   }
 
   to {
-    transform: rotate(360deg);
+    transform: rotate(180deg);
   }
 }
 </style>

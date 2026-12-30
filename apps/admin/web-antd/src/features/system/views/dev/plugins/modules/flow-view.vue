@@ -3,11 +3,12 @@ import type { PluginRow } from '#/features/system/api/dev-plugin';
 
 import { IconifyIcon } from '@vben/icons';
 
-import { Switch, Tag } from 'ant-design-vue';
+import { Button, Tag } from 'ant-design-vue';
 
 import {
   getPluginStatusLabel,
   getPluginStatusTagColor,
+  getPluginTypeTagColor,
   PLUGIN_PERMISSIONS,
   PLUGIN_STATUS,
 } from '#/features/system/constants/plugin-permissions';
@@ -19,14 +20,13 @@ import PluginCover from './plugin-cover.vue';
 
 const props = defineProps<{
   access: PluginAccessChecker;
+  busyActions?: Record<string, string>;
   loading?: boolean;
   rows: PluginRow[];
-  statusLoading?: Record<string, boolean>;
 }>();
 
 const emit = defineEmits<{
   action: [code: string, row: PluginRow];
-  statusChange: [enabled: boolean, row: PluginRow];
 }>();
 
 function canInstall(row: PluginRow) {
@@ -52,14 +52,32 @@ function canUninstall(row: PluginRow) {
   );
 }
 
-function canToggleStatus(row: PluginRow) {
-  if (!row.installed) {
+function canDelete(row: PluginRow) {
+  if (!props.access.can(PLUGIN_PERMISSIONS.DELETE)) {
     return false;
   }
-  if (row.status === PLUGIN_STATUS.ENABLED) {
-    return props.access.can(PLUGIN_PERMISSIONS.DISABLE);
+  if (row.status !== PLUGIN_STATUS.DISCOVERED) {
+    return false;
   }
-  return props.access.can(PLUGIN_PERMISSIONS.ENABLE);
+  if (typeof row.deletable === 'boolean') {
+    return row.deletable;
+  }
+  return true;
+}
+
+function canEnable(row: PluginRow) {
+  return (
+    props.access.can(PLUGIN_PERMISSIONS.ENABLE) &&
+    (row.status === PLUGIN_STATUS.INSTALLED ||
+      row.status === PLUGIN_STATUS.DISABLED)
+  );
+}
+
+function canDisable(row: PluginRow) {
+  return (
+    props.access.can(PLUGIN_PERMISSIONS.DISABLE) &&
+    row.status === PLUGIN_STATUS.ENABLED
+  );
 }
 
 function iconGlyph(row: PluginRow) {
@@ -67,18 +85,18 @@ function iconGlyph(row: PluginRow) {
   return source.slice(0, 1).toUpperCase();
 }
 
-function onStatusChange(checked: boolean | string | number, row: PluginRow) {
-  emit('statusChange', Boolean(checked), row);
+function isActionLoading(row: PluginRow, code: string) {
+  return props.busyActions?.[row.slug] === code;
 }
 
-function switchLabel(row: PluginRow) {
-  if (row.status === PLUGIN_STATUS.ENABLED) {
-    return $t('dev.plugins.statusEnabled');
-  }
-  if (!row.installed) {
-    return $t('dev.plugins.statusDiscovered');
-  }
-  return $t('dev.plugins.switchOff');
+function isCardBusyOther(row: PluginRow, code: string) {
+  return Boolean(
+    props.busyActions?.[row.slug] && props.busyActions[row.slug] !== code,
+  );
+}
+
+function isCardBusy(row: PluginRow) {
+  return Boolean(props.busyActions?.[row.slug]);
 }
 </script>
 
@@ -133,10 +151,13 @@ function switchLabel(row: PluginRow) {
               </Tag>
             </div>
             <p class="plugin-card__meta">
-              <Tag v-if="row.type" class="plugin-card__type-tag" color="blue">
+              <Tag
+                v-if="row.type"
+                class="plugin-card__type-tag"
+                :color="getPluginTypeTagColor(row.type)"
+              >
                 {{ row.type_label || row.type }}
               </Tag>
-              <Tag class="plugin-card__version-tag">v{{ row.version }}</Tag>
             </p>
           </div>
         </div>
@@ -146,44 +167,76 @@ function switchLabel(row: PluginRow) {
         </p>
 
         <div class="plugin-card__footer">
-          <div class="plugin-card__switch">
-            <Switch
-              :checked="row.status === PLUGIN_STATUS.ENABLED"
-              :disabled="!canToggleStatus(row) || !!statusLoading?.[row.slug]"
-              :loading="!!statusLoading?.[row.slug]"
-              size="small"
-              @change="(checked) => onStatusChange(checked, row)"
-            />
-            <span class="plugin-card__switch-label">
-              {{ switchLabel(row) }}
-            </span>
-          </div>
+          <Tag class="plugin-card__version-tag">v{{ row.version }}</Tag>
 
           <div class="plugin-card__actions">
-            <button
-              v-if="canConfig(row)"
-              class="plugin-card__btn plugin-card__btn--primary"
-              type="button"
-              @click="emit('action', 'config', row)"
-            >
-              {{ $t('dev.shared.config') }}
-            </button>
-            <button
+            <Button
               v-if="canInstall(row)"
-              class="plugin-card__btn plugin-card__btn--success"
-              type="button"
+              class="plugin-card__btn"
+              :disabled="isCardBusyOther(row, 'install')"
+              :loading="isActionLoading(row, 'install')"
+              size="small"
+              type="primary"
               @click="emit('action', 'install', row)"
             >
               {{ $t('dev.shared.install') }}
-            </button>
-            <button
+            </Button>
+            <Button
+              v-if="canEnable(row)"
+              class="plugin-card__btn plugin-card__btn--success"
+              :disabled="isCardBusyOther(row, 'enable')"
+              :loading="isActionLoading(row, 'enable')"
+              size="small"
+              type="primary"
+              @click="emit('action', 'enable', row)"
+            >
+              {{ $t('dev.shared.enable') }}
+            </Button>
+            <Button
+              v-if="canConfig(row)"
+              class="plugin-card__btn"
+              :disabled="isCardBusy(row)"
+              size="small"
+              :type="
+                row.status === PLUGIN_STATUS.ENABLED ? 'primary' : 'default'
+              "
+              @click="emit('action', 'config', row)"
+            >
+              {{ $t('dev.shared.config') }}
+            </Button>
+            <Button
+              v-if="canDisable(row)"
+              class="plugin-card__btn plugin-card__btn--warning"
+              :disabled="isCardBusyOther(row, 'disable')"
+              :loading="isActionLoading(row, 'disable')"
+              size="small"
+              type="primary"
+              @click="emit('action', 'disable', row)"
+            >
+              {{ $t('dev.shared.disable') }}
+            </Button>
+            <Button
               v-if="canUninstall(row)"
-              class="plugin-card__btn plugin-card__btn--danger"
-              type="button"
+              class="plugin-card__btn"
+              danger
+              :disabled="isCardBusyOther(row, 'uninstall')"
+              :loading="isActionLoading(row, 'uninstall')"
+              size="small"
               @click="emit('action', 'uninstall', row)"
             >
               {{ $t('dev.shared.uninstall') }}
-            </button>
+            </Button>
+            <Button
+              v-if="canDelete(row)"
+              class="plugin-card__btn"
+              danger
+              :disabled="isCardBusyOther(row, 'delete')"
+              :loading="isActionLoading(row, 'delete')"
+              size="small"
+              @click="emit('action', 'delete', row)"
+            >
+              {{ $t('dev.plugins.delete') }}
+            </Button>
           </div>
         </div>
       </article>
@@ -227,17 +280,27 @@ function switchLabel(row: PluginRow) {
   background: hsl(var(--card));
   transition:
     border-color 0.2s ease,
-    box-shadow 0.2s ease;
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
 }
 
 .plugin-card:hover {
-  border-color: hsl(var(--primary) / 0.35);
-  box-shadow: 0 8px 24px hsl(var(--foreground) / 0.06);
+  border-color: hsl(var(--primary) / 0.45);
+  box-shadow: 0 10px 28px hsl(var(--foreground) / 0.1);
+  transform: translateY(-3px);
 }
 
 .plugin-card.is-enabled {
-  border-color: hsl(142 71% 45% / 0.45);
-  box-shadow: 0 0 0 1px hsl(142 71% 45% / 0.12);
+  border-color: hsl(142 71% 45% / 0.5);
+  box-shadow: 0 0 0 1px hsl(142 71% 45% / 0.14);
+}
+
+.plugin-card.is-enabled:hover {
+  border-color: hsl(142 71% 42% / 0.75);
+  box-shadow:
+    0 0 0 1px hsl(142 71% 42% / 0.22),
+    0 10px 28px hsl(142 71% 35% / 0.16);
+  transform: translateY(-3px);
 }
 
 .plugin-card__main {
@@ -265,6 +328,14 @@ function switchLabel(row: PluginRow) {
 .plugin-card__icon :deep(.plugin-cover) {
   position: absolute;
   inset: 0;
+}
+
+.plugin-card__icon :deep(.plugin-cover__img) {
+  transition: transform 0.25s ease;
+}
+
+.plugin-card:hover .plugin-card__icon :deep(.plugin-cover__img) {
+  transform: scale(1.04);
 }
 
 .plugin-card__icon:hover {
@@ -363,19 +434,6 @@ function switchLabel(row: PluginRow) {
   border-top: 1px solid hsl(var(--border));
 }
 
-.plugin-card__switch {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  min-height: 28px;
-}
-
-.plugin-card__switch-label {
-  color: hsl(var(--muted-foreground));
-  font-size: var(--admin-font-search-sm, calc(var(--font-size-base, 16px) * 12 / 16));
-  line-height: 1.4;
-}
-
 .plugin-card__actions {
   display: flex;
   flex-wrap: wrap;
@@ -383,57 +441,66 @@ function switchLabel(row: PluginRow) {
   justify-content: flex-end;
 }
 
-.plugin-card__btn {
-  padding: 4px 10px;
-  border: 1px solid hsl(var(--border));
+.plugin-card__btn.ant-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  min-height: 26px;
+  padding: 2px 10px;
   border-radius: var(--radius);
-  background: transparent;
-  color: hsl(var(--foreground));
-  font-size: var(--admin-font-search-sm, calc(var(--font-size-base, 16px) * 12 / 16));
+  font-size: var(--admin-font-search-sm, calc(var(--font-size-base, 16px) * 12 / 16)) !important;
   line-height: 1.5;
-  cursor: pointer;
+  box-shadow: none;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.15s ease;
 }
 
-.plugin-card__btn:hover {
-  border-color: hsl(var(--primary) / 0.45);
-  color: hsl(var(--primary));
+.plugin-card__btn.ant-btn:not(:disabled):active {
+  transform: scale(0.96);
 }
 
-.plugin-card__btn--primary {
-  border-color: hsl(var(--primary) / 0.45);
-  background: hsl(var(--primary));
-  color: #fff;
-}
-
-.plugin-card__btn--primary:hover {
-  color: #fff;
-  filter: brightness(1.05);
-}
-
-.plugin-card__btn--success {
-  border-color: hsl(142 71% 45% / 0.4);
+.plugin-card__btn--success.ant-btn {
+  border-color: hsl(142 71% 40%);
   background: hsl(142 71% 40%);
   color: #fff;
 }
 
-.plugin-card__btn--success:hover {
+.plugin-card__btn--success.ant-btn:not(:disabled):hover,
+.plugin-card__btn--success.ant-btn:not(:disabled):focus {
+  border-color: hsl(142 71% 35%);
+  background: hsl(142 71% 35%);
   color: #fff;
-  filter: brightness(1.05);
 }
 
-.plugin-card__btn--danger {
-  border-color: hsl(0 84% 60% / 0.35);
-  color: hsl(0 72% 51%);
+.plugin-card__btn--success.ant-btn:disabled {
+  opacity: 0.6;
 }
 
-.plugin-card__btn--danger:hover {
-  border-color: hsl(0 84% 60% / 0.55);
-  color: hsl(0 72% 45%);
+.plugin-card__btn--warning.ant-btn {
+  border-color: hsl(32 95% 44%);
+  background: hsl(32 95% 44%);
+  color: #fff;
+}
+
+.plugin-card__btn--warning.ant-btn:not(:disabled):hover,
+.plugin-card__btn--warning.ant-btn:not(:disabled):focus {
+  border-color: hsl(32 95% 38%);
+  background: hsl(32 95% 38%);
+  color: #fff;
+}
+
+.plugin-card__btn--warning.ant-btn:disabled {
+  opacity: 0.6;
 }
 
 @media (max-width: 768px) {
   .plugin-flow {
-    padding: 0 0 12px;
+    padding: 4px 0 12px;
   }
 
   .plugin-flow__grid {

@@ -4,6 +4,7 @@ import type { PluginDetail, PluginRow } from '#/features/system/api/dev-plugin';
 import { computed, ref } from 'vue';
 
 import { useVbenModal } from '@vben/common-ui';
+import { IconifyIcon } from '@vben/icons';
 import { formatDateTime } from '@vben/utils';
 
 import { Button, message, Tag } from 'ant-design-vue';
@@ -12,6 +13,7 @@ import { fetchPlugin } from '#/features/system/api/dev-plugin';
 import {
   getPluginStatusLabel,
   getPluginStatusTagColor,
+  getPluginTypeTagColor,
   PLUGIN_PERMISSIONS,
   PLUGIN_STATUS,
 } from '#/features/system/constants/plugin-permissions';
@@ -23,7 +25,7 @@ import PluginCover from './plugin-cover.vue';
 
 const props = defineProps<{
   access: PluginAccessChecker;
-  busy?: boolean;
+  busyActions?: Record<string, string>;
 }>();
 
 const emit = defineEmits<{
@@ -78,6 +80,19 @@ function canUninstall(row: PluginRow) {
   );
 }
 
+function canDelete(row: PluginRow) {
+  if (!props.access.can(PLUGIN_PERMISSIONS.DELETE)) {
+    return false;
+  }
+  if (row.status !== PLUGIN_STATUS.DISCOVERED) {
+    return false;
+  }
+  if (typeof row.deletable === 'boolean') {
+    return row.deletable;
+  }
+  return true;
+}
+
 function canEnable(row: PluginRow) {
   return (
     props.access.can(PLUGIN_PERMISSIONS.ENABLE) &&
@@ -91,6 +106,24 @@ function canDisable(row: PluginRow) {
     props.access.can(PLUGIN_PERMISSIONS.DISABLE) &&
     row.status === PLUGIN_STATUS.ENABLED
   );
+}
+
+function isActionLoading(code: string) {
+  return Boolean(
+    detail.value && props.busyActions?.[detail.value.slug] === code,
+  );
+}
+
+function isOtherActionBusy(code: string) {
+  return Boolean(
+    detail.value &&
+      props.busyActions?.[detail.value.slug] &&
+      props.busyActions[detail.value.slug] !== code,
+  );
+}
+
+function isAnyBusy() {
+  return Boolean(detail.value && props.busyActions?.[detail.value.slug]);
 }
 
 function emitAction(code: string) {
@@ -157,7 +190,13 @@ async function refreshIfOpen(slug?: string) {
   await loadDetail(detail.value.slug, detail.value);
 }
 
-defineExpose({ close, open: show, refreshIfOpen });
+function closeIfOpen(slug?: string) {
+  if (!isOpen.value || !detail.value) return;
+  if (slug && detail.value.slug !== slug) return;
+  modalApi.close();
+}
+
+defineExpose({ close, closeIfOpen, open: show, refreshIfOpen });
 </script>
 
 <template>
@@ -186,19 +225,23 @@ defineExpose({ close, open: show, refreshIfOpen });
           </div>
 
           <div class="plugin-hero__tags">
-            <Tag v-if="detail.type" class="detail-compact-tag" color="blue">
+            <Tag
+              v-if="detail.type"
+              class="detail-compact-tag"
+              :color="getPluginTypeTagColor(detail.type)"
+            >
               {{ detail.type_label || detail.type }}
             </Tag>
             <Tag class="detail-mono-tag">v{{ detail.version }}</Tag>
           </div>
 
-          <p class="plugin-hero__desc">
-            {{ detail.description || $t('dev.themes.noDescription') }}
-          </p>
-
           <div class="plugin-hero__meta">
             {{ $t('dev.shared.author') }}：{{ detail.author || '—' }}
           </div>
+
+          <p class="plugin-hero__desc">
+            {{ detail.description || $t('dev.themes.noDescription') }}
+          </p>
         </div>
       </section>
 
@@ -267,7 +310,11 @@ defineExpose({ close, open: show, refreshIfOpen });
         <details class="manifest-collapse">
           <summary class="manifest-collapse__summary">
             <span class="manifest-collapse__title">
-              {{ $t('dev.shared.rawManifest') }} · plugin.json
+              <IconifyIcon
+                class="manifest-collapse__chevron"
+                icon="lucide:chevron-right"
+              />
+              <span>{{ $t('dev.shared.rawManifest') }} · plugin.json</span>
             </span>
             <Button
               class="shrink-0"
@@ -287,9 +334,19 @@ defineExpose({ close, open: show, refreshIfOpen });
         <Button @click="close">{{ $t('common.close') }}</Button>
         <div v-if="detail" class="detail-footer__actions">
           <Button
+            v-if="canDelete(detail)"
+            danger
+            :disabled="isOtherActionBusy('delete')"
+            :loading="isActionLoading('delete')"
+            @click="emitAction('delete')"
+          >
+            {{ $t('dev.plugins.delete') }}
+          </Button>
+          <Button
             v-if="canUninstall(detail)"
             danger
-            :disabled="busy"
+            :disabled="isOtherActionBusy('uninstall')"
+            :loading="isActionLoading('uninstall')"
             @click="emitAction('uninstall')"
           >
             {{ $t('dev.shared.uninstall') }}
@@ -297,14 +354,15 @@ defineExpose({ close, open: show, refreshIfOpen });
           <Button
             v-if="canDisable(detail)"
             class="detail-btn--warning"
-            :disabled="busy"
+            :disabled="isOtherActionBusy('disable')"
+            :loading="isActionLoading('disable')"
             @click="emitAction('disable')"
           >
             {{ $t('dev.shared.disable') }}
           </Button>
           <Button
             v-if="canConfig(detail)"
-            :disabled="busy"
+            :disabled="isAnyBusy()"
             :type="detail.status === PLUGIN_STATUS.ENABLED ? 'primary' : 'default'"
             @click="emitAction('config')"
           >
@@ -313,7 +371,8 @@ defineExpose({ close, open: show, refreshIfOpen });
           <Button
             v-if="canEnable(detail)"
             class="detail-btn--success"
-            :loading="busy"
+            :disabled="isOtherActionBusy('enable')"
+            :loading="isActionLoading('enable')"
             type="primary"
             @click="emitAction('enable')"
           >
@@ -321,7 +380,8 @@ defineExpose({ close, open: show, refreshIfOpen });
           </Button>
           <Button
             v-if="canInstall(detail)"
-            :loading="busy"
+            :disabled="isOtherActionBusy('install')"
+            :loading="isActionLoading('install')"
             type="primary"
             @click="emitAction('install')"
           >
@@ -501,16 +561,21 @@ defineExpose({ close, open: show, refreshIfOpen });
   display: none;
 }
 
-.manifest-collapse__title::before {
-  display: inline-block;
-  margin-right: 6px;
+.manifest-collapse__title {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.manifest-collapse__chevron {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
   color: hsl(var(--muted-foreground));
-  font-size: var(--admin-font-search-xs, calc(var(--font-size-base, 16px) * 11 / 16));
-  content: '▸';
   transition: transform 0.15s ease;
 }
 
-.manifest-collapse[open] .manifest-collapse__title::before {
+.manifest-collapse[open] .manifest-collapse__chevron {
   transform: rotate(90deg);
 }
 

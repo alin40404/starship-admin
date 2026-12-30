@@ -360,6 +360,8 @@ Route::middleware(['api', 'admin.installed', 'admin.forbidden_ip', 'admin.mainte
             ->middleware('admin.permission:'.PluginPermissions::DISABLE);
         Route::post('plugins/{slug}/uninstall', [PluginController::class, 'uninstall'])
             ->middleware('admin.permission:'.PluginPermissions::UNINSTALL);
+        Route::post('plugins/{slug}/delete', [PluginController::class, 'delete'])
+            ->middleware('admin.permission:'.PluginPermissions::DELETE);
         Route::get('plugins/{slug}/config', [PluginController::class, 'config'])
             ->middleware('admin.permission:'.PluginPermissions::CONFIG);
         Route::post('plugins/{slug}/config', [PluginController::class, 'updateConfig'])

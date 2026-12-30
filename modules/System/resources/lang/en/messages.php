@@ -63,6 +63,7 @@ return [
     'plugin_enabled' => 'Enabled.',
     'plugin_disabled' => 'Disabled.',
     'plugin_uninstalled' => 'Uninstalled successfully',
+    'plugin_deleted' => 'Plugin deleted',
     'theme_discover_done' => 'Theme discovery completed',
     'theme_installed' => 'Installed successfully',
     'theme_enabled' => 'Enabled.',

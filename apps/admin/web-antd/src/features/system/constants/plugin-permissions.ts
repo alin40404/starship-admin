@@ -11,6 +11,7 @@ export const PLUGIN_PERMISSIONS = {
   ENABLE: 'system.plugins.enable',
   DISABLE: 'system.plugins.disable',
   UNINSTALL: 'system.plugins.uninstall',
+  DELETE: 'system.plugins.delete',
   CONFIG: 'system.plugins.config',
 } as const;
 
@@ -26,6 +27,39 @@ export const PLUGIN_STATUS = {
 
 /** Ant Design Tag 传 hex 时为实心绿底白字 */
 export const PLUGIN_STATUS_TAG_ENABLED = '#52c41a';
+
+const PLUGIN_TYPE_TAG_COLORS: Record<string, string> = {
+  ai: 'magenta',
+  email: 'blue',
+  feature: 'geekblue',
+  oauth: 'purple',
+  other: 'default',
+  payment: 'green',
+  sms: 'orange',
+  storage: 'cyan',
+};
+
+const PLUGIN_TYPE_ICON_COLORS: Record<string, string> = {
+  ai: '#db2777',
+  all: 'hsl(var(--primary))',
+  email: '#2563eb',
+  feature: '#4f46e5',
+  oauth: '#9333ea',
+  other: '#64748b',
+  payment: '#16a34a',
+  sms: '#ea580c',
+  storage: '#0891b2',
+};
+
+export function getPluginTypeTagColor(type?: string | null): string {
+  const key = type?.trim().toLowerCase() ?? '';
+  return PLUGIN_TYPE_TAG_COLORS[key] ?? 'default';
+}
+
+export function getPluginTypeIconColor(type?: string | null): string {
+  const key = type?.trim().toLowerCase() ?? '';
+  return PLUGIN_TYPE_ICON_COLORS[key] ?? '#64748b';
+}
 
 export function getPluginStatusTagColor(status: number): string {
   switch (status) {
