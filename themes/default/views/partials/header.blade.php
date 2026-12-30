@@ -45,7 +45,9 @@
             @php
                 $navLanguages = isset($portalLanguages) && is_array($portalLanguages) && count($portalLanguages) > 0
                     ? $portalLanguages
-                    : \Modules\System\App\Support\SystemI18n::portalLanguages()->values()->all();
+                    : (class_exists(\Modules\System\App\Support\SystemI18n::class)
+                        ? \Modules\System\App\Support\SystemI18n::portalLanguages()->values()->all()
+                        : []);
                 $activeLangCode = $currentLanguage['code'] ?? str_replace('_', '-', app()->getLocale());
                 $activeLang = collect($navLanguages)->firstWhere('code', $activeLangCode) ?? ($navLanguages[0] ?? null);
             @endphp
