@@ -1,7 +1,15 @@
 {
     "name": "generator",
     "title": "代码生成",
-    "version": "0.1.0",
+    "i18n": {
+        "title": {
+            "zh-CN": "代码生成",
+            "en-US": "Code Generator"
+        }
+    },
+    "version": "1.0.0",
+    "icon": "lucide:code-2",
+    "icon_color": "#9333ea",
     "enabled": true,
     "dev_only": true,
     "require": {

@@ -147,7 +147,9 @@
     "columnTitle": "Module Name",
     "detailTitle": "Module Detail",
     "toggleStatusHint": "Changing enabled status writes module.json; restart the PHP service for changes to take effect.",
-    "devOnlyColumn": "Environment"
+    "devOnlyColumn": "Environment",
+    "statusEnabled": "Enabled",
+    "statusDisabled": "Disabled"
   },
   "themes": {
     "entity": "Theme",

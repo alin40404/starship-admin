@@ -6,6 +6,7 @@ use Starship\Core\Module\Module;
 use Starship\Core\Module\ModuleManifest;
 use Illuminate\Support\Facades\File;
 use InvalidArgumentException;
+use Modules\System\App\Support\SystemI18n;
 use RuntimeException;
 
 class DevModuleService
@@ -68,7 +69,7 @@ class DevModuleService
         $found = $this->findModuleDirectory($name);
         $data = ModuleManifest::load($found['manifest_path']);
         if (! $data) {
-            throw new InvalidArgumentException("模块 {$name} 的 module.json 无效");
+            throw new InvalidArgumentException(__('system::messages.module_invalid_manifest', ['name' => $name]));
         }
 
         return array_merge(
@@ -96,13 +97,13 @@ class DevModuleService
     public function updateEnabled(string $name, bool $enabled): array
     {
         if (strtolower($name) === 'system' && ! $enabled) {
-            throw new InvalidArgumentException('不能禁用 System 模块');
+            throw new InvalidArgumentException(__('system::messages.module_system_disable_forbidden'));
         }
 
         $found = $this->findModuleDirectory($name);
         $data = ModuleManifest::load($found['manifest_path']);
         if (! $data) {
-            throw new InvalidArgumentException("模块 {$name} 的 module.json 无效");
+            throw new InvalidArgumentException(__('system::messages.module_invalid_manifest', ['name' => $name]));
         }
 
         $data['enabled'] = $enabled;
@@ -112,7 +113,7 @@ class DevModuleService
         );
 
         if ($json === false || file_put_contents($found['manifest_path'], $json.PHP_EOL) === false) {
-            throw new RuntimeException('写入 module.json 失败');
+            throw new RuntimeException(__('system::messages.module_manifest_write_failed'));
         }
 
         return $this->formatModule(new Module($data), $data, $found['directory']);
@@ -140,7 +141,7 @@ class DevModuleService
             }
         }
 
-        throw new InvalidArgumentException("模块不存在：{$name}");
+        throw new InvalidArgumentException(__('system::messages.module_not_found', ['name' => $name]));
     }
 
     /**
@@ -160,10 +161,22 @@ class DevModuleService
      */
     private function formatModule(Module $module, array $data, string $directory): array
     {
+        $preferred = SystemI18n::preferredLocale(request()) ?? app()->getLocale();
+        $titleFallback = $module->title();
+        $titleMap = SystemI18n::extractManifestFieldMap($data, 'title', $titleFallback);
+        $title = SystemI18n::resolveManifestField($data, 'title', $titleFallback, $preferred);
+        $icon = isset($data['icon']) && is_scalar($data['icon']) ? trim((string) $data['icon']) : '';
+        $iconColor = isset($data['icon_color']) && is_scalar($data['icon_color']) ? trim((string) $data['icon_color']) : '';
+
         return [
             'name' => $module->name(),
-            'title' => $module->title(),
+            'title' => $title,
+            'i18n' => [
+                'title' => $titleMap,
+            ],
             'version' => $module->version(),
+            'icon' => $icon !== '' ? $icon : null,
+            'icon_color' => $iconColor !== '' ? $iconColor : null,
             'enabled' => $module->enabled(),
             'directory' => basename(str_replace('\\', '/', $directory)),
             'providers' => $module->providers(),
@@ -176,8 +189,15 @@ class DevModuleService
 
     private function relativeManifestPath(string $manifestPath): string
     {
-        $root = dirname(base_path());
+        $resolvedRoot = realpath(dirname(base_path())) ?: dirname(base_path());
+        $resolvedPath = realpath($manifestPath) ?: $manifestPath;
+        $root = rtrim(str_replace('\\', '/', $resolvedRoot), '/').'/';
+        $normalized = str_replace('\\', '/', $resolvedPath);
 
-        return str_replace('\\', '/', str_replace($root.DIRECTORY_SEPARATOR, '', $manifestPath));
+        if (stripos($normalized, $root) === 0) {
+            return substr($normalized, strlen($root));
+        }
+
+        return $normalized;
     }
 }

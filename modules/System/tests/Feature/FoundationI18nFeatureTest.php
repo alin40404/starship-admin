@@ -306,4 +306,49 @@ class FoundationI18nFeatureTest extends TestCase
             $this->assertStringContainsString('Starship default theme', (string) $enDefault['description']);
         }
     }
+
+    public function test_dev_modules_manifest_i18n(): void
+    {
+        $headers = $this->asSuperAdmin();
+
+        $zhRes = $this->withHeaders(array_merge($headers, ['Accept-Language' => 'zh-CN']))
+            ->getJson('/admin-api/dev/modules')
+            ->assertOk();
+        $zhItems = collect($zhRes->json('data'));
+        $this->assertSame('系统管理', $zhItems->firstWhere('name', 'system')['title'] ?? null);
+        $this->assertSame('System Management', $zhItems->firstWhere('name', 'system')['i18n']['title']['en-US'] ?? null);
+        $this->assertSame('会员中心', $zhItems->firstWhere('name', 'member')['title'] ?? null);
+        $this->assertSame('代码生成', $zhItems->firstWhere('name', 'generator')['title'] ?? null);
+        $this->assertSame('lucide:settings', $zhItems->firstWhere('name', 'system')['icon'] ?? null);
+        $this->assertSame('#2563eb', $zhItems->firstWhere('name', 'system')['icon_color'] ?? null);
+
+        $this->withHeaders(array_merge($headers, ['Accept-Language' => 'zh-CN']))
+            ->getJson('/admin-api/dev/modules/system')
+            ->assertOk()
+            ->assertJsonPath('data.manifest_path', 'modules/System/module.json');
+
+        $enRes = $this->withHeaders(array_merge($headers, ['Accept-Language' => 'en-US']))
+            ->getJson('/admin-api/dev/modules')
+            ->assertOk();
+        $enItems = collect($enRes->json('data'));
+        $this->assertSame('System Management', $enItems->firstWhere('name', 'system')['title'] ?? null);
+        $this->assertSame('Member Center', $enItems->firstWhere('name', 'member')['title'] ?? null);
+        $this->assertSame('Code Generator', $enItems->firstWhere('name', 'generator')['title'] ?? null);
+
+        if ($enItems->firstWhere('name', 'partner') !== null) {
+            $this->assertSame('Partner Platform', $enItems->firstWhere('name', 'partner')['title'] ?? null);
+            $this->assertSame('lucide:handshake', $enItems->firstWhere('name', 'partner')['icon'] ?? null);
+            $this->assertSame('#0891b2', $enItems->firstWhere('name', 'partner')['icon_color'] ?? null);
+        }
+
+        $this->withHeaders(array_merge($headers, ['Accept-Language' => 'en-US']))
+            ->postJson('/admin-api/dev/modules/system/status', ['enabled' => false])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Cannot disable the System module');
+
+        $this->withHeaders(array_merge($headers, ['Accept-Language' => 'zh-CN']))
+            ->postJson('/admin-api/dev/modules/system/status', ['enabled' => false])
+            ->assertStatus(422)
+            ->assertJsonPath('message', '不能禁用 System 模块');
+    }
 }

@@ -1,7 +1,15 @@
 {
   "name": "member",
   "title": "会员中心",
-  "version": "0.2.0",
+  "i18n": {
+    "title": {
+      "zh-CN": "会员中心",
+      "en-US": "Member Center"
+    }
+  },
+  "version": "1.0.0",
+  "icon": "lucide:users",
+  "icon_color": "#16a34a",
   "enabled": true,
   "providers": [
     "Modules\\Member\\App\\Providers\\MemberServiceProvider"

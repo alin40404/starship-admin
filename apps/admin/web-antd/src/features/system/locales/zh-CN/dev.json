@@ -147,7 +147,9 @@
     "columnTitle": "模块名称",
     "detailTitle": "模块详情",
     "toggleStatusHint": "修改启用状态会写入 module.json，需重启 PHP 服务后生效。",
-    "devOnlyColumn": "环境"
+    "devOnlyColumn": "环境",
+    "statusEnabled": "已启用",
+    "statusDisabled": "已禁用"
   },
   "themes": {
     "entity": "主题",
