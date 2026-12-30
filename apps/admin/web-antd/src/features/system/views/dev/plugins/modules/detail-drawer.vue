@@ -3,44 +3,99 @@ import type { PluginDetail, PluginRow } from '#/features/system/api/dev-plugin';
 
 import { computed, ref } from 'vue';
 
-import { usePreferences } from '@vben/preferences';
+import { useVbenModal } from '@vben/common-ui';
 import { formatDateTime } from '@vben/utils';
 
-import { Descriptions, Drawer, Tag } from 'ant-design-vue';
+import { Button, message, Tag } from 'ant-design-vue';
 
 import { fetchPlugin } from '#/features/system/api/dev-plugin';
 import {
   getPluginStatusLabel,
   getPluginStatusTagColor,
+  PLUGIN_PERMISSIONS,
+  PLUGIN_STATUS,
 } from '#/features/system/constants/plugin-permissions';
 import { $t } from '#/locales';
 
+import type { PluginAccessChecker } from '../data';
+
 import PluginCover from './plugin-cover.vue';
 
-const { isMobile } = usePreferences();
-const drawerWidth = computed(() => (isMobile.value ? '100%' : 'min(92vw, 880px)'));
+const props = defineProps<{
+  access: PluginAccessChecker;
+  busy?: boolean;
+}>();
 
-const descriptionsLabelStyle = {
-  minWidth: '148px',
-  width: '148px',
-  whiteSpace: 'nowrap' as const,
-  fontSize: 'var(--text-sm, 0.875rem)',
-};
+const emit = defineEmits<{
+  action: [code: string, row: PluginRow];
+}>();
 
-const descriptionsContentStyle = {
-  fontSize: 'var(--text-sm, 0.875rem)',
-};
-
-const open = ref(false);
-const loading = ref(false);
+const isOpen = ref(false);
 const detail = ref<PluginDetail | null>(null);
 
 const drawerTitle = computed(() =>
   detail.value
     ? $t('dev.plugins.detailTitle') +
-      $t('dev.shared.detailTitleSuffix', [detail.value.name])
+      $t('dev.shared.detailTitleSuffix', [detail.value.title || detail.value.name])
     : $t('dev.plugins.detailTitle'),
 );
+
+const [DetailModal, modalApi] = useVbenModal({
+  centered: true,
+  class: 'w-[min(92vw,760px)]',
+  closeOnClickModal: false,
+  footer: true,
+  footerClass: 'px-5 py-3',
+  fullscreenButton: true,
+  onOpenChange: (open: boolean) => {
+    isOpen.value = open;
+  },
+  showCancelButton: false,
+  showConfirmButton: false,
+});
+
+function canInstall(row: PluginRow) {
+  return (
+    props.access.can(PLUGIN_PERMISSIONS.INSTALL) &&
+    row.status === PLUGIN_STATUS.DISCOVERED
+  );
+}
+
+function canConfig(row: PluginRow) {
+  return (
+    props.access.can(PLUGIN_PERMISSIONS.CONFIG) &&
+    row.has_config &&
+    row.installed
+  );
+}
+
+function canUninstall(row: PluginRow) {
+  return (
+    props.access.can(PLUGIN_PERMISSIONS.UNINSTALL) &&
+    (row.status === PLUGIN_STATUS.INSTALLED ||
+      row.status === PLUGIN_STATUS.DISABLED)
+  );
+}
+
+function canEnable(row: PluginRow) {
+  return (
+    props.access.can(PLUGIN_PERMISSIONS.ENABLE) &&
+    (row.status === PLUGIN_STATUS.INSTALLED ||
+      row.status === PLUGIN_STATUS.DISABLED)
+  );
+}
+
+function canDisable(row: PluginRow) {
+  return (
+    props.access.can(PLUGIN_PERMISSIONS.DISABLE) &&
+    row.status === PLUGIN_STATUS.ENABLED
+  );
+}
+
+function emitAction(code: string) {
+  if (!detail.value) return;
+  emit('action', code, detail.value);
+}
 
 const manifestText = computed(() =>
   detail.value?.manifest
@@ -50,6 +105,16 @@ const manifestText = computed(() =>
 
 function formatTime(value: string | null) {
   return value ? formatDateTime(value) : '—';
+}
+
+async function copyManifest() {
+  if (!manifestText.value) return;
+  try {
+    await navigator.clipboard.writeText(manifestText.value);
+    message.success($t('dev.shared.copied'));
+  } catch {
+    // 剪贴板不可用时静默忽略
+  }
 }
 
 function buildPluginPreview(row: PluginRow): PluginDetail {
@@ -64,99 +129,414 @@ function buildPluginPreview(row: PluginRow): PluginDetail {
 
 async function loadDetail(slug: string, preview?: PluginRow) {
   if (!preview) {
-    loading.value = true;
+    modalApi.setState({ loading: true });
     detail.value = null;
   }
   try {
     detail.value = await fetchPlugin(slug);
   } finally {
-    loading.value = false;
+    modalApi.setState({ loading: false });
   }
 }
 
 async function show(row: PluginRow) {
-  open.value = true;
   detail.value = buildPluginPreview(row);
-  loading.value = false;
+  modalApi.setState({ fullscreen: false, loading: false });
+  modalApi.open();
   await loadDetail(row.slug, row);
 }
 
-defineExpose({ open: show });
+function close() {
+  modalApi.close();
+}
+
+async function refreshIfOpen(slug?: string) {
+  if (!isOpen.value || !detail.value) return;
+  if (slug && detail.value.slug !== slug) return;
+  await loadDetail(detail.value.slug, detail.value);
+}
+
+defineExpose({ close, open: show, refreshIfOpen });
 </script>
 
 <template>
-  <Drawer
-    v-model:open="open"
-    :loading="loading"
-    :title="drawerTitle"
-    :width="drawerWidth"
-  >
-    <div
-      v-if="detail?.cover_url"
-      class="plugin-detail-cover mb-4 overflow-hidden rounded border"
-    >
-      <PluginCover
-        :cover-url="detail.cover_url"
-        :fallback-glyph="(detail.name || detail.slug || '?').slice(0, 1).toUpperCase()"
-        :slug="detail.slug"
-        :title="detail.name"
-      />
-    </div>
-
-    <Descriptions
-      v-if="detail"
-      :column="1"
-      bordered
-      :content-style="descriptionsContentStyle"
-      :label-style="descriptionsLabelStyle"
-      size="small"
-    >
-      <Descriptions.Item :label="$t('dev.plugins.columnSlug')">{{ detail.slug }}</Descriptions.Item>
-      <Descriptions.Item :label="$t('dev.plugins.columnName')">{{ detail.name }}</Descriptions.Item>
-      <Descriptions.Item :label="$t('dev.shared.version')">{{ detail.version }}</Descriptions.Item>
-      <Descriptions.Item :label="$t('dev.shared.type')">
-        {{ detail.type_label || detail.type || '—' }}
-      </Descriptions.Item>
-      <Descriptions.Item :label="$t('dev.shared.description')">{{ detail.description || '—' }}</Descriptions.Item>
-      <Descriptions.Item :label="$t('dev.shared.author')">{{ detail.author || '—' }}</Descriptions.Item>
-      <Descriptions.Item :label="$t('dev.shared.directory')">{{ detail.directory }}</Descriptions.Item>
-      <Descriptions.Item :label="$t('dev.shared.namespace')">{{ detail.namespace || '—' }}</Descriptions.Item>
-      <Descriptions.Item :label="$t('dev.shared.status')">
-        <Tag :color="getPluginStatusTagColor(detail.status)" class="!m-0">
-          {{ getPluginStatusLabel(detail.status) }}
-        </Tag>
-      </Descriptions.Item>
-      <Descriptions.Item :label="$t('dev.shared.installedAt')">
-        {{ formatTime(detail.installed_at) }}
-      </Descriptions.Item>
-      <Descriptions.Item :label="$t('dev.shared.enabledAt')">
-        {{ formatTime(detail.enabled_at) }}
-      </Descriptions.Item>
-      <Descriptions.Item label="ServiceProvider">
-        <div v-if="detail.providers.length > 0" class="space-y-1">
-          <div v-for="item in detail.providers" :key="item">{{ item }}</div>
+  <DetailModal :title="drawerTitle">
+    <div v-if="detail" class="detail-stack">
+      <section class="plugin-hero">
+        <div class="plugin-hero__cover">
+          <PluginCover
+            :cover-url="detail.cover_url"
+            :fallback-glyph="
+              (detail.title || detail.name || detail.slug || '?')
+                .slice(0, 1)
+                .toUpperCase()
+            "
+            :slug="detail.slug"
+            :title="detail.title || detail.name"
+          />
         </div>
-        <span v-else class="text-muted-foreground">—</span>
-      </Descriptions.Item>
-    </Descriptions>
 
-    <div v-if="detail" class="mt-4">
-      <p class="mb-2 text-sm font-medium">plugin.json</p>
-      <pre
-        class="overflow-auto rounded border bg-muted/30 p-3 text-sm leading-6"
-      >{{ manifestText }}</pre>
+        <div class="plugin-hero__body">
+          <div class="plugin-hero__title-row">
+            <h2 class="plugin-hero__title">{{ detail.title || detail.name }}</h2>
+            <Tag :color="getPluginStatusTagColor(detail.status)" class="!m-0 shrink-0">
+              {{ getPluginStatusLabel(detail.status) }}
+            </Tag>
+          </div>
+
+          <div class="plugin-hero__tags">
+            <Tag v-if="detail.type" class="!m-0" color="blue">
+              {{ detail.type_label || detail.type }}
+            </Tag>
+            <Tag class="detail-mono-tag">v{{ detail.version }}</Tag>
+          </div>
+
+          <p class="plugin-hero__desc">
+            {{ detail.description || $t('dev.themes.noDescription') }}
+          </p>
+
+          <div class="plugin-hero__meta">
+            {{ $t('dev.shared.author') }}：{{ detail.author || '—' }}
+          </div>
+        </div>
+      </section>
+
+      <section class="detail-card">
+        <div class="detail-card__header">{{ $t('dev.shared.techInfo') }}</div>
+        <dl class="detail-kv-grid">
+          <div class="detail-kv-item">
+            <dt class="detail-kv-label">{{ $t('dev.plugins.columnSlug') }}</dt>
+            <dd class="detail-kv-value">
+              <span class="font-mono text-xs">{{ detail.slug }}</span>
+            </dd>
+          </div>
+          <div class="detail-kv-item">
+            <dt class="detail-kv-label">{{ $t('dev.shared.directory') }}</dt>
+            <dd class="detail-kv-value">
+              <span class="font-mono text-xs">{{ detail.directory }}</span>
+            </dd>
+          </div>
+          <div class="detail-kv-item">
+            <dt class="detail-kv-label">{{ $t('dev.shared.name') }}</dt>
+            <dd class="detail-kv-value">{{ detail.name }}</dd>
+          </div>
+          <div class="detail-kv-item">
+            <dt class="detail-kv-label">{{ $t('dev.shared.namespace') }}</dt>
+            <dd class="detail-kv-value">
+              <span class="break-all font-mono text-xs">{{
+                detail.namespace || '—'
+              }}</span>
+            </dd>
+          </div>
+          <div class="detail-kv-item">
+            <dt class="detail-kv-label">{{ $t('dev.shared.installedAt') }}</dt>
+            <dd class="detail-kv-value">{{ formatTime(detail.installed_at) }}</dd>
+          </div>
+          <div class="detail-kv-item">
+            <dt class="detail-kv-label">{{ $t('dev.shared.enabledAt') }}</dt>
+            <dd class="detail-kv-value">{{ formatTime(detail.enabled_at) }}</dd>
+          </div>
+          <div class="detail-kv-item detail-kv-item--full">
+            <dt class="detail-kv-label">ServiceProvider</dt>
+            <dd class="detail-kv-value">
+              <div v-if="detail.providers.length > 0" class="space-y-1">
+                <div
+                  v-for="item in detail.providers"
+                  :key="item"
+                  class="break-all font-mono text-xs"
+                >
+                  {{ item }}
+                </div>
+              </div>
+              <span v-else class="text-muted-foreground">—</span>
+            </dd>
+          </div>
+          <div class="detail-kv-item detail-kv-item--full">
+            <dt class="detail-kv-label">{{ $t('dev.shared.manifestPath') }}</dt>
+            <dd class="detail-kv-value">
+              <span class="break-all font-mono text-xs">{{
+                detail.manifest_path || '—'
+              }}</span>
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="manifest-section">
+        <details class="manifest-collapse">
+          <summary class="manifest-collapse__summary">
+            <span class="manifest-collapse__title">
+              {{ $t('dev.shared.rawManifest') }} · plugin.json
+            </span>
+            <Button
+              class="shrink-0"
+              size="small"
+              type="link"
+              @click.prevent.stop="copyManifest"
+            >
+              {{ $t('dev.shared.copyJson') }}
+            </Button>
+          </summary>
+          <pre class="manifest-collapse__pre">{{ manifestText }}</pre>
+        </details>
+      </section>
     </div>
-  </Drawer>
+    <template #footer>
+      <div class="detail-footer">
+        <Button @click="close">{{ $t('common.close') }}</Button>
+        <div v-if="detail" class="detail-footer__actions">
+          <Button
+            v-if="canUninstall(detail)"
+            danger
+            :disabled="busy"
+            @click="emitAction('uninstall')"
+          >
+            {{ $t('dev.shared.uninstall') }}
+          </Button>
+          <Button
+            v-if="canDisable(detail)"
+            :disabled="busy"
+            @click="emitAction('disable')"
+          >
+            {{ $t('dev.shared.disable') }}
+          </Button>
+          <Button
+            v-if="canConfig(detail)"
+            :disabled="busy"
+            :type="detail.status === PLUGIN_STATUS.ENABLED ? 'primary' : 'default'"
+            @click="emitAction('config')"
+          >
+            {{ $t('dev.shared.config') }}
+          </Button>
+          <Button
+            v-if="canEnable(detail)"
+            :loading="busy"
+            type="primary"
+            @click="emitAction('enable')"
+          >
+            {{ $t('dev.shared.enable') }}
+          </Button>
+          <Button
+            v-if="canInstall(detail)"
+            :loading="busy"
+            type="primary"
+            @click="emitAction('install')"
+          >
+            {{ $t('dev.shared.install') }}
+          </Button>
+        </div>
+      </div>
+    </template>
+  </DetailModal>
 </template>
 
 <style scoped>
-.plugin-detail-cover {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  background: hsl(var(--muted) / 0.45);
+.detail-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
-.plugin-detail-cover :deep(.plugin-cover__glyph) {
-  font-size: 2.5rem;
+.plugin-hero {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  padding: 16px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: hsl(var(--muted) / 0.25);
+}
+
+.plugin-hero__cover {
+  position: relative;
+  flex: 0 0 96px;
+  width: 96px;
+  height: 96px;
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: hsl(var(--card));
+  box-shadow: 0 4px 14px hsl(var(--foreground) / 0.06);
+}
+
+.plugin-hero__cover :deep(.plugin-cover) {
+  position: absolute;
+  inset: 0;
+}
+
+.plugin-hero__cover :deep(.plugin-cover__glyph) {
+  font-size: 2rem;
+}
+
+.plugin-hero__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.plugin-hero__title-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.plugin-hero__title {
+  margin: 0;
+  overflow: hidden;
+  color: hsl(var(--foreground));
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plugin-hero__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.detail-mono-tag {
+  margin: 0 !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.plugin-hero__desc {
+  margin: 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.plugin-hero__meta {
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+}
+
+.detail-card {
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: hsl(var(--card));
+}
+
+.detail-card__header {
+  padding: 11px 16px;
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--muted) / 0.25);
+  color: hsl(var(--foreground));
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.detail-kv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+  margin: 0;
+  padding: 14px 16px;
+}
+
+.detail-kv-item {
+  min-width: 0;
+}
+
+.detail-kv-item--full {
+  grid-column: 1 / -1;
+}
+
+.detail-kv-label {
+  margin-bottom: 4px;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.detail-kv-value {
+  margin: 0;
+  color: hsl(var(--foreground));
+  font-size: 13.5px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.manifest-collapse {
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: hsl(var(--card));
+}
+
+.manifest-collapse__summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  color: hsl(var(--foreground));
+  font-size: 0.875rem;
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.manifest-collapse__summary::-webkit-details-marker {
+  display: none;
+}
+
+.manifest-collapse__title::before {
+  display: inline-block;
+  margin-right: 6px;
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+  content: '▸';
+  transition: transform 0.15s ease;
+}
+
+.manifest-collapse[open] .manifest-collapse__title::before {
+  transform: rotate(90deg);
+}
+
+.manifest-collapse__pre {
+  max-height: 320px;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  border-top: 1px solid hsl(var(--border));
+  background: hsl(var(--muted) / 0.35);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.detail-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.detail-footer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+@media (max-width: 768px) {
+  .detail-kv-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

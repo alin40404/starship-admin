@@ -112,4 +112,21 @@ return [
     'language_default_cannot_disable' => '默认语言不允许停用',
     'language_default_cannot_hide_portal' => '默认语言必须保持前台可见',
     'language_portal_requires_enabled' => '请先启用该语言，再开放前台可见',
+    'theme_types' => [
+        'frontend' => '前台',
+        'admin' => '后台',
+    ],
+    'theme_status' => [
+        '0' => '未安装',
+        '1' => '已安装',
+        '2' => '已启用',
+        '3' => '已禁用',
+        'active_suffix' => ' / 当前',
+    ],
+    'plugin_status' => [
+        '0' => '未安装',
+        '1' => '已安装',
+        '2' => '已启用',
+        '3' => '已禁用',
+    ],
 ];

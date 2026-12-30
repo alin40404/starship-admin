@@ -107,7 +107,7 @@ function switchLabel(row: PluginRow) {
               :cover-url="row.cover_url"
               :fallback-glyph="iconGlyph(row)"
               :slug="row.slug"
-              :title="row.name"
+              :title="row.title || row.name"
             />
             <IconifyIcon
               v-if="!row.cover_url"
@@ -120,10 +120,10 @@ function switchLabel(row: PluginRow) {
             <div class="plugin-card__title-row">
               <h3
                 class="plugin-card__title"
-                :title="row.name"
+                :title="row.title || row.name"
                 @click="emit('action', 'detail', row)"
               >
-                {{ row.name }}
+                {{ row.title || row.name }}
               </h3>
               <Tag
                 :color="getPluginStatusTagColor(row.status)"
@@ -136,8 +136,7 @@ function switchLabel(row: PluginRow) {
               <Tag v-if="row.type" class="plugin-card__type-tag" color="blue">
                 {{ row.type_label || row.type }}
               </Tag>
-              <span v-if="row.type" class="plugin-card__meta-sep">·</span>
-              <span>v{{ row.version }}</span>
+              <Tag class="plugin-card__version-tag">v{{ row.version }}</Tag>
             </p>
           </div>
         </div>
@@ -318,6 +317,7 @@ function switchLabel(row: PluginRow) {
 
 .plugin-card__meta {
   display: flex;
+  gap: 6px;
   align-items: center;
   margin: 0;
   min-width: 0;
@@ -328,12 +328,15 @@ function switchLabel(row: PluginRow) {
   white-space: nowrap;
 }
 
-.plugin-card__meta-sep {
-  padding: 0 6px;
-}
-
 .plugin-card__type-tag {
   margin: 0 !important;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.plugin-card__version-tag {
+  margin: 0 !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 12px;
   line-height: 18px;
 }

@@ -109,23 +109,24 @@ function canSwitch(row: ThemeRow) {
 
         <div class="theme-card__body">
           <div class="theme-card__title-row">
-            <h3 class="theme-card__title" :title="row.title">{{ row.title }}</h3>
+            <h3
+              class="theme-card__title"
+              :title="row.title"
+              @click="emit('action', 'detail', row)"
+            >
+              {{ row.title }}
+            </h3>
             <Tag :color="getThemeStatusTagColor(row.status)" class="!m-0 shrink-0">
               {{ getThemeStatusLabel(row.status) }}
             </Tag>
           </div>
-          <p class="theme-card__meta">
-            <span>{{ row.slug }}</span>
-            <span>·</span>
-            <span>{{ row.type }}</span>
-            <span>·</span>
-            <span>v{{ row.version }}</span>
-          </p>
-          <p class="theme-card__desc">
+          <p class="theme-card__desc" :title="row.description || undefined">
             {{ row.description || $t('dev.themes.noDescription') }}
           </p>
 
-          <div class="theme-card__actions">
+          <div class="theme-card__footer">
+            <Tag class="theme-card__version-tag">v{{ row.version }}</Tag>
+            <div class="theme-card__actions">
             <button
               v-if="canInstall(row)"
               class="theme-card__btn theme-card__btn--primary"
@@ -174,6 +175,7 @@ function canSwitch(row: ThemeRow) {
             >
               {{ $t('dev.themes.delete') }}
             </button>
+            </div>
           </div>
         </div>
       </article>
@@ -291,12 +293,14 @@ function canSwitch(row: ThemeRow) {
 .theme-card__title-row {
   display: flex;
   gap: 8px;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
 }
 
 .theme-card__title {
   margin: 0;
+  min-width: 0;
+  flex: 1;
   overflow: hidden;
   color: hsl(var(--foreground));
   font-size: 1rem;
@@ -304,20 +308,17 @@ function canSwitch(row: ThemeRow) {
   line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: pointer;
 }
 
-.theme-card__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  color: hsl(var(--muted-foreground));
-  font-size: 12px;
+.theme-card__title:hover {
+  color: hsl(var(--primary));
 }
 
 .theme-card__desc {
   display: -webkit-box;
   flex: 1;
+  min-height: 39px;
   margin: 0;
   overflow: hidden;
   color: hsl(var(--muted-foreground));
@@ -327,11 +328,30 @@ function canSwitch(row: ThemeRow) {
   -webkit-line-clamp: 2;
 }
 
+.theme-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.theme-card__version-tag {
+  margin: 0 !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 18px;
+}
+
 .theme-card__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 4px;
+  justify-content: flex-end;
+  margin-top: 0;
 }
 
 .theme-card__btn {

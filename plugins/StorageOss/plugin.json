@@ -5,6 +5,16 @@
   "namespace": "Plugins\\StorageOss",
   "version": "1.0.0",
   "description": "阿里云 OSS 存储适配插件",
+  "i18n": {
+    "title": {
+      "zh-CN": "阿里云 OSS 存储",
+      "en-US": "Alibaba Cloud OSS"
+    },
+    "description": {
+      "zh-CN": "阿里云 OSS 存储适配插件",
+      "en-US": "Alibaba Cloud OSS storage adapter plugin"
+    }
+  },
   "author": "Starship Admin",
   "cover": "cover.svg",
   "require": {
@@ -25,12 +35,20 @@
     {
       "key": "config",
       "title": "配置",
+      "i18n": {
+        "zh-CN": "配置",
+        "en-US": "Configuration"
+      },
       "permission": "system.plugins.config",
       "ui": "schema"
     },
     {
       "key": "test",
       "title": "测试",
+      "i18n": {
+        "zh-CN": "测试",
+        "en-US": "Test"
+      },
       "permission": "system.plugins.config",
       "ui": "schema"
     }

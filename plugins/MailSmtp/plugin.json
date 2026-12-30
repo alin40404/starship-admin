@@ -5,6 +5,16 @@
   "namespace": "Plugins\\MailSmtp",
   "version": "1.0.0",
   "description": "SMTP 邮件发送适配插件",
+  "i18n": {
+    "title": {
+      "zh-CN": "SMTP 邮件",
+      "en-US": "SMTP Mail"
+    },
+    "description": {
+      "zh-CN": "SMTP 邮件发送适配插件",
+      "en-US": "SMTP email delivery adapter plugin"
+    }
+  },
   "author": "Starship Admin",
   "cover": "cover.svg",
   "require": {
@@ -25,12 +35,20 @@
     {
       "key": "config",
       "title": "配置",
+      "i18n": {
+        "zh-CN": "配置",
+        "en-US": "Configuration"
+      },
       "permission": "system.plugins.config",
       "ui": "schema"
     },
     {
       "key": "advanced",
       "title": "高级",
+      "i18n": {
+        "zh-CN": "高级",
+        "en-US": "Advanced"
+      },
       "permission": "system.plugins.config",
       "ui": "component",
       "component": "mail-smtp-advanced"
@@ -38,6 +56,10 @@
     {
       "key": "docs",
       "title": "文档",
+      "i18n": {
+        "zh-CN": "文档",
+        "en-US": "Docs"
+      },
       "permission": "system.plugins.config",
       "ui": "link",
       "href": "https://docs.starship.local/plugins/mail-smtp"
@@ -45,6 +67,10 @@
     {
       "key": "test",
       "title": "测试",
+      "i18n": {
+        "zh-CN": "测试",
+        "en-US": "Test"
+      },
       "permission": "system.plugins.config",
       "ui": "schema"
     }

@@ -3,37 +3,35 @@ import type { ThemeDetail, ThemeRow } from '#/features/system/api/dev-theme';
 
 import { computed, ref } from 'vue';
 
-import { usePreferences } from '@vben/preferences';
+import { useVbenModal } from '@vben/common-ui';
 import { formatDateTime } from '@vben/utils';
 
-import { Descriptions, Drawer, Tag } from 'ant-design-vue';
+import { Button, message, Tag } from 'ant-design-vue';
 
 import { fetchTheme } from '#/features/system/api/dev-theme';
 import {
   getThemeStatusLabel,
   getThemeStatusTagColor,
+  THEME_PERMISSIONS,
+  THEME_STATUS,
   THEME_STATUS_TAG_ENABLED,
 } from '#/features/system/constants/theme-permissions';
 import { $t } from '#/locales';
 
+import type { ThemeAccessChecker } from './flow-view.vue';
+
 import ThemeCover from './theme-cover.vue';
 
-const { isMobile } = usePreferences();
-const drawerWidth = computed(() => (isMobile.value ? '100%' : 'min(92vw, 880px)'));
+const props = defineProps<{
+  access: ThemeAccessChecker;
+  busy?: boolean;
+}>();
 
-const descriptionsLabelStyle = {
-  minWidth: '148px',
-  width: '148px',
-  whiteSpace: 'nowrap' as const,
-  fontSize: 'var(--text-sm, 0.875rem)',
-};
+const emit = defineEmits<{
+  action: [code: string, row: ThemeRow];
+}>();
 
-const descriptionsContentStyle = {
-  fontSize: 'var(--text-sm, 0.875rem)',
-};
-
-const open = ref(false);
-const loading = ref(false);
+const isOpen = ref(false);
 const detail = ref<ThemeDetail | null>(null);
 
 const drawerTitle = computed(() =>
@@ -43,6 +41,74 @@ const drawerTitle = computed(() =>
     : $t('dev.themes.detailTitle'),
 );
 
+const [DetailModal, modalApi] = useVbenModal({
+  centered: true,
+  class: 'w-[min(92vw,760px)]',
+  closeOnClickModal: false,
+  footer: true,
+  footerClass: 'px-5 py-3',
+  fullscreenButton: true,
+  onOpenChange: (open: boolean) => {
+    isOpen.value = open;
+  },
+  showCancelButton: false,
+  showConfirmButton: false,
+});
+
+function canInstall(row: ThemeRow) {
+  return (
+    props.access.can(THEME_PERMISSIONS.INSTALL) &&
+    row.status === THEME_STATUS.DISCOVERED
+  );
+}
+
+function canEnable(row: ThemeRow) {
+  return (
+    props.access.can(THEME_PERMISSIONS.ENABLE) &&
+    [THEME_STATUS.INSTALLED, THEME_STATUS.DISABLED].includes(row.status)
+  );
+}
+
+function canDisable(row: ThemeRow) {
+  return (
+    props.access.can(THEME_PERMISSIONS.DISABLE) &&
+    row.status === THEME_STATUS.ENABLED
+  );
+}
+
+function canUninstall(row: ThemeRow) {
+  return (
+    props.access.can(THEME_PERMISSIONS.UNINSTALL) &&
+    [THEME_STATUS.INSTALLED, THEME_STATUS.DISABLED].includes(row.status)
+  );
+}
+
+function canDelete(row: ThemeRow) {
+  if (!props.access.can(THEME_PERMISSIONS.DELETE)) {
+    return false;
+  }
+  if (row.status !== THEME_STATUS.DISCOVERED || row.is_active) {
+    return false;
+  }
+  if (typeof row.deletable === 'boolean') {
+    return row.deletable;
+  }
+  return true;
+}
+
+function canSwitch(row: ThemeRow) {
+  return (
+    props.access.can(THEME_PERMISSIONS.SWITCH) &&
+    row.status === THEME_STATUS.ENABLED &&
+    !row.is_active
+  );
+}
+
+function emitAction(code: string) {
+  if (!detail.value) return;
+  emit('action', code, detail.value);
+}
+
 const manifestText = computed(() =>
   detail.value?.manifest
     ? JSON.stringify(detail.value.manifest, null, 2)
@@ -51,6 +117,16 @@ const manifestText = computed(() =>
 
 function formatTime(value: string | null) {
   return value ? formatDateTime(value) : '—';
+}
+
+async function copyManifest() {
+  if (!manifestText.value) return;
+  try {
+    await navigator.clipboard.writeText(manifestText.value);
+    message.success($t('dev.shared.copied'));
+  } catch {
+    // 剪贴板不可用时静默忽略
+  }
 }
 
 function buildThemePreview(row: ThemeRow): ThemeDetail {
@@ -64,109 +140,423 @@ function buildThemePreview(row: ThemeRow): ThemeDetail {
 
 async function loadDetail(slug: string, preview?: ThemeRow) {
   if (!preview) {
-    loading.value = true;
+    modalApi.setState({ loading: true });
     detail.value = null;
   }
   try {
     detail.value = await fetchTheme(slug);
   } finally {
-    loading.value = false;
+    modalApi.setState({ loading: false });
   }
 }
 
 async function show(row: ThemeRow) {
-  open.value = true;
   detail.value = buildThemePreview(row);
-  loading.value = false;
+  modalApi.setState({ fullscreen: false, loading: false });
+  modalApi.open();
   await loadDetail(row.slug, row);
 }
 
-defineExpose({ open: show });
+function close() {
+  modalApi.close();
+}
+
+async function refreshIfOpen(slug?: string) {
+  if (!isOpen.value || !detail.value) return;
+  if (slug && detail.value.slug !== slug) return;
+  await loadDetail(detail.value.slug, detail.value);
+}
+
+function closeIfOpen(slug?: string) {
+  if (!isOpen.value || !detail.value) return;
+  if (slug && detail.value.slug !== slug) return;
+  modalApi.close();
+}
+
+defineExpose({ close, closeIfOpen, open: show, refreshIfOpen });
 </script>
 
 <template>
-  <Drawer
-    v-model:open="open"
-    :loading="loading"
-    :title="drawerTitle"
-    :width="drawerWidth"
-  >
-    <div v-if="detail" class="mb-4 overflow-hidden rounded-lg border">
-      <ThemeCover
-        :cover-url="detail.cover_url"
-        :slug="detail.slug"
-        :title="detail.title"
-      />
-    </div>
+  <DetailModal :title="drawerTitle">
+    <div v-if="detail" class="detail-stack">
+      <section class="theme-hero">
+        <div class="theme-hero__cover">
+          <ThemeCover
+            :cover-url="detail.cover_url"
+            :slug="detail.slug"
+            :title="detail.title"
+          />
+          <div v-if="detail.is_active" class="theme-hero__badge">
+            {{ $t('dev.themes.activeBadge') }}
+          </div>
+        </div>
 
-    <Descriptions
-      v-if="detail"
-      :column="1"
-      bordered
-      :content-style="descriptionsContentStyle"
-      :label-style="descriptionsLabelStyle"
-      size="small"
-    >
-      <Descriptions.Item :label="$t('dev.themes.columnSlug')">
-        {{ detail.slug }}
-      </Descriptions.Item>
-      <Descriptions.Item :label="$t('dev.themes.columnTitle')">
-        {{ detail.title }}
-      </Descriptions.Item>
-      <Descriptions.Item :label="$t('dev.shared.name')">
-        {{ detail.name }}
-      </Descriptions.Item>
-      <Descriptions.Item :label="$t('dev.shared.version')">
-        {{ detail.version }}
-      </Descriptions.Item>
-      <Descriptions.Item :label="$t('dev.shared.type')">
-        {{ detail.type || '—' }}
-      </Descriptions.Item>
-      <Descriptions.Item :label="$t('dev.themes.columnActive')">
-        <Tag
-          :color="detail.is_active ? THEME_STATUS_TAG_ENABLED : 'default'"
-          class="!m-0"
-        >
-          {{
-            detail.is_active
-              ? $t('dev.themes.activeYes')
-              : $t('dev.themes.activeNo')
-          }}
-        </Tag>
-      </Descriptions.Item>
-      <Descriptions.Item :label="$t('dev.shared.description')">
-        {{ detail.description || '—' }}
-      </Descriptions.Item>
-      <Descriptions.Item :label="$t('dev.shared.author')">
-        {{ detail.author || '—' }}
-      </Descriptions.Item>
-      <Descriptions.Item :label="$t('dev.shared.directory')">
-        {{ detail.directory }}
-      </Descriptions.Item>
-      <Descriptions.Item :label="$t('dev.themes.layout')">
-        {{ detail.layout || '—' }}
-      </Descriptions.Item>
-      <Descriptions.Item :label="$t('dev.shared.status')">
-        <Tag :color="getThemeStatusTagColor(detail.status)" class="!m-0">
-          {{ getThemeStatusLabel(detail.status) }}
-        </Tag>
-      </Descriptions.Item>
-      <Descriptions.Item :label="$t('dev.shared.installedAt')">
-        {{ formatTime(detail.installed_at) }}
-      </Descriptions.Item>
-      <Descriptions.Item :label="$t('dev.shared.enabledAt')">
-        {{ formatTime(detail.enabled_at) }}
-      </Descriptions.Item>
-      <Descriptions.Item :label="$t('dev.shared.manifestPath')">
-        {{ detail.manifest_path || '—' }}
-      </Descriptions.Item>
-    </Descriptions>
+        <div class="theme-hero__body">
+          <div class="theme-hero__title-row">
+            <h2 class="theme-hero__title">{{ detail.title }}</h2>
+            <Tag :color="getThemeStatusTagColor(detail.status)" class="!m-0 shrink-0">
+              {{ getThemeStatusLabel(detail.status) }}
+            </Tag>
+          </div>
 
-    <div v-if="detail" class="mt-4">
-      <p class="mb-2 text-sm font-medium">theme.json</p>
-      <pre
-        class="overflow-auto rounded border bg-muted/30 p-3 text-sm leading-6"
-      >{{ manifestText }}</pre>
+          <div class="theme-hero__tags">
+            <Tag class="detail-mono-tag">v{{ detail.version }}</Tag>
+            <Tag v-if="detail.is_active" class="!m-0" :color="THEME_STATUS_TAG_ENABLED">
+              {{ $t('dev.themes.activeBadge') }}
+            </Tag>
+          </div>
+
+          <p class="theme-hero__desc">
+            {{ detail.description || $t('dev.themes.noDescription') }}
+          </p>
+
+          <div class="theme-hero__meta">
+            {{ $t('dev.shared.author') }}：{{ detail.author || '—' }}
+          </div>
+        </div>
+      </section>
+
+      <section class="detail-card">
+        <div class="detail-card__header">{{ $t('dev.shared.techInfo') }}</div>
+        <dl class="detail-kv-grid">
+          <div class="detail-kv-item">
+            <dt class="detail-kv-label">{{ $t('dev.themes.columnSlug') }}</dt>
+            <dd class="detail-kv-value">
+              <span class="font-mono text-xs">{{ detail.slug }}</span>
+            </dd>
+          </div>
+          <div class="detail-kv-item">
+            <dt class="detail-kv-label">{{ $t('dev.shared.directory') }}</dt>
+            <dd class="detail-kv-value">
+              <span class="font-mono text-xs">{{ detail.directory }}</span>
+            </dd>
+          </div>
+          <div class="detail-kv-item">
+            <dt class="detail-kv-label">{{ $t('dev.shared.name') }}</dt>
+            <dd class="detail-kv-value">{{ detail.name }}</dd>
+          </div>
+          <div class="detail-kv-item">
+            <dt class="detail-kv-label">{{ $t('dev.themes.layout') }}</dt>
+            <dd class="detail-kv-value">
+              <span class="font-mono text-xs">{{ detail.layout || '—' }}</span>
+            </dd>
+          </div>
+          <div class="detail-kv-item">
+            <dt class="detail-kv-label">{{ $t('dev.shared.installedAt') }}</dt>
+            <dd class="detail-kv-value">{{ formatTime(detail.installed_at) }}</dd>
+          </div>
+          <div class="detail-kv-item">
+            <dt class="detail-kv-label">{{ $t('dev.shared.enabledAt') }}</dt>
+            <dd class="detail-kv-value">{{ formatTime(detail.enabled_at) }}</dd>
+          </div>
+          <div class="detail-kv-item detail-kv-item--full">
+            <dt class="detail-kv-label">{{ $t('dev.shared.manifestPath') }}</dt>
+            <dd class="detail-kv-value">
+              <span class="break-all font-mono text-xs">{{
+                detail.manifest_path || '—'
+              }}</span>
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="manifest-section">
+        <details class="manifest-collapse">
+          <summary class="manifest-collapse__summary">
+            <span class="manifest-collapse__title">
+              {{ $t('dev.shared.rawManifest') }} · theme.json
+            </span>
+            <Button
+              class="shrink-0"
+              size="small"
+              type="link"
+              @click.prevent.stop="copyManifest"
+            >
+              {{ $t('dev.shared.copyJson') }}
+            </Button>
+          </summary>
+          <pre class="manifest-collapse__pre">{{ manifestText }}</pre>
+        </details>
+      </section>
     </div>
-  </Drawer>
+    <template #footer>
+      <div class="detail-footer">
+        <Button @click="close">{{ $t('common.close') }}</Button>
+        <div v-if="detail" class="detail-footer__actions">
+          <Button
+            v-if="canDelete(detail)"
+            danger
+            :disabled="busy"
+            @click="emitAction('delete')"
+          >
+            {{ $t('dev.themes.delete') }}
+          </Button>
+          <Button
+            v-if="canUninstall(detail)"
+            danger
+            :disabled="busy"
+            @click="emitAction('uninstall')"
+          >
+            {{ $t('dev.shared.uninstall') }}
+          </Button>
+          <Button
+            v-if="canDisable(detail)"
+            :disabled="busy"
+            @click="emitAction('disable')"
+          >
+            {{ $t('dev.shared.disable') }}
+          </Button>
+          <Button
+            v-if="canEnable(detail)"
+            :loading="busy"
+            type="primary"
+            @click="emitAction('enable')"
+          >
+            {{ $t('dev.shared.enable') }}
+          </Button>
+          <Button
+            v-if="canSwitch(detail)"
+            :loading="busy"
+            type="primary"
+            @click="emitAction('switch')"
+          >
+            {{ $t('dev.themes.switch') }}
+          </Button>
+          <Button
+            v-if="canInstall(detail)"
+            :loading="busy"
+            type="primary"
+            @click="emitAction('install')"
+          >
+            {{ $t('dev.shared.install') }}
+          </Button>
+        </div>
+      </div>
+    </template>
+  </DetailModal>
 </template>
+
+<style scoped>
+.detail-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.theme-hero {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  padding: 16px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: hsl(var(--muted) / 0.25);
+}
+
+.theme-hero__cover {
+  position: relative;
+  flex: 0 0 240px;
+  width: 240px;
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--card));
+  box-shadow: 0 4px 14px hsl(var(--foreground) / 0.06);
+}
+
+.theme-hero__badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: hsl(142 71% 35%);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.theme-hero__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.theme-hero__title-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.theme-hero__title {
+  margin: 0;
+  overflow: hidden;
+  color: hsl(var(--foreground));
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.theme-hero__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.detail-mono-tag {
+  margin: 0 !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.theme-hero__desc {
+  margin: 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.theme-hero__meta {
+  margin-top: auto;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+}
+
+.detail-card {
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: hsl(var(--card));
+}
+
+.detail-card__header {
+  padding: 11px 16px;
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--muted) / 0.25);
+  color: hsl(var(--foreground));
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.detail-kv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+  margin: 0;
+  padding: 14px 16px;
+}
+
+.detail-kv-item {
+  min-width: 0;
+}
+
+.detail-kv-item--full {
+  grid-column: 1 / -1;
+}
+
+.detail-kv-label {
+  margin-bottom: 4px;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.detail-kv-value {
+  margin: 0;
+  color: hsl(var(--foreground));
+  font-size: 13.5px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.manifest-collapse {
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: hsl(var(--card));
+}
+
+.manifest-collapse__summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  color: hsl(var(--foreground));
+  font-size: 0.875rem;
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.manifest-collapse__summary::-webkit-details-marker {
+  display: none;
+}
+
+.manifest-collapse__title::before {
+  display: inline-block;
+  margin-right: 6px;
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+  content: '▸';
+  transition: transform 0.15s ease;
+}
+
+.manifest-collapse[open] .manifest-collapse__title::before {
+  transform: rotate(90deg);
+}
+
+.manifest-collapse__pre {
+  max-height: 320px;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  border-top: 1px solid hsl(var(--border));
+  background: hsl(var(--muted) / 0.35);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.detail-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.detail-footer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+@media (max-width: 768px) {
+  .theme-hero {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .theme-hero__cover {
+    flex: none;
+    width: 100%;
+  }
+
+  .detail-kv-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+</style>

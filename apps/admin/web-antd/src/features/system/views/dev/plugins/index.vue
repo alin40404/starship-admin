@@ -4,11 +4,12 @@ import type {
   PluginTypeOption,
 } from '#/features/system/api/dev-plugin';
 
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { Page } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/icons';
+import { preferences } from '@vben/preferences';
 
 import { Button, Input, message, Modal, Spin } from 'ant-design-vue';
 
@@ -32,6 +33,7 @@ import FlowView from './modules/flow-view.vue';
 const detailDrawerRef = ref<InstanceType<typeof DetailDrawer>>();
 const configDrawerRef = ref<InstanceType<typeof ConfigDrawer>>();
 const loading = ref(false);
+const actionBusy = ref(false);
 const keyword = ref('');
 const typeFilter = ref('all');
 const allRows = ref<PluginRow[]>([]);
@@ -76,6 +78,7 @@ const keywordMatchedRows = computed(() => {
     const haystack = [
       row.slug,
       row.name,
+      row.title ?? '',
       row.description ?? '',
       row.type ?? '',
       row.type_label ?? '',
@@ -127,10 +130,19 @@ async function reload() {
 async function runAction(
   action: () => Promise<unknown>,
   successMessage: string,
+  refreshDetailSlug?: string,
 ) {
-  await action();
-  message.success(successMessage);
-  await reload();
+  actionBusy.value = true;
+  try {
+    await action();
+    message.success(successMessage);
+    await reload();
+    if (refreshDetailSlug) {
+      await detailDrawerRef.value?.refreshIfOpen(refreshDetailSlug);
+    }
+  } finally {
+    actionBusy.value = false;
+  }
 }
 
 function confirmAction(
@@ -141,6 +153,7 @@ function confirmAction(
   Modal.confirm({
     title,
     content,
+    zIndex: 2500,
     okText: $t('common.confirm'),
     cancelText: $t('common.cancel'),
     onOk,
@@ -154,7 +167,18 @@ function onAction(code: string, row: PluginRow) {
   }
 
   if (code === 'config') {
+    detailDrawerRef.value?.close();
     configDrawerRef.value?.open(row);
+    return;
+  }
+
+  if (code === 'enable') {
+    void onStatusChange(true, row);
+    return;
+  }
+
+  if (code === 'disable') {
+    void onStatusChange(false, row);
     return;
   }
 
@@ -162,6 +186,7 @@ function onAction(code: string, row: PluginRow) {
     void runAction(
       () => installPlugin(row.slug),
       $t('dev.shared.installSuccess'),
+      row.slug,
     );
     return;
   }
@@ -169,11 +194,12 @@ function onAction(code: string, row: PluginRow) {
   if (code === 'uninstall') {
     confirmAction(
       $t('dev.shared.uninstallPluginTitle'),
-      $t('dev.shared.uninstallPluginConfirm', [row.name]),
+      $t('dev.shared.uninstallPluginConfirm', [row.title || row.name]),
       async () => {
         await runAction(
           () => uninstallPlugin(row.slug),
           $t('dev.shared.uninstallSuccess'),
+          row.slug,
         );
       },
     );
@@ -195,13 +221,14 @@ async function onStatusChange(enabled: boolean, row: PluginRow) {
   if (!nextEnabled) {
     confirmAction(
       $t('dev.shared.disablePluginTitle'),
-      $t('dev.shared.disablePluginConfirm', [row.name]),
+      $t('dev.shared.disablePluginConfirm', [row.title || row.name]),
       async () => {
         statusLoading.value = { ...statusLoading.value, [row.slug]: true };
         try {
           await runAction(
             () => disablePlugin(row.slug),
             $t('dev.plugins.disabledSuccess'),
+            row.slug,
           );
         } finally {
           const next = { ...statusLoading.value };
@@ -218,6 +245,7 @@ async function onStatusChange(enabled: boolean, row: PluginRow) {
     await runAction(
       () => enablePlugin(row.slug),
       $t('dev.plugins.enabledSuccess'),
+      row.slug,
     );
   } finally {
     const next = { ...statusLoading.value };
@@ -229,12 +257,25 @@ async function onStatusChange(enabled: boolean, row: PluginRow) {
 onMounted(() => {
   void reload();
 });
+
+watch(
+  () => preferences.app.locale,
+  () => {
+    void reload();
+    void detailDrawerRef.value?.refreshIfOpen();
+  },
+);
 </script>
 
 <template>
   <Page auto-content-height>
     <div class="flex h-full min-h-0 flex-col">
-      <DetailDrawer ref="detailDrawerRef" />
+      <DetailDrawer
+        ref="detailDrawerRef"
+        :access="pluginAccess"
+        :busy="actionBusy"
+        @action="onAction"
+      />
       <ConfigDrawer
         ref="configDrawerRef"
         :access="pluginAccess"

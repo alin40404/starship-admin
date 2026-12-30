@@ -5,6 +5,16 @@
   "namespace": "Plugins\\SmsAliyun",
   "version": "1.0.0",
   "description": "阿里云短信服务适配插件",
+  "i18n": {
+    "title": {
+      "zh-CN": "阿里云短信",
+      "en-US": "Alibaba Cloud SMS"
+    },
+    "description": {
+      "zh-CN": "阿里云短信服务适配插件",
+      "en-US": "Alibaba Cloud SMS service adapter plugin"
+    }
+  },
   "author": "Starship Admin",
   "cover": "cover.svg",
   "require": {
@@ -25,12 +35,20 @@
     {
       "key": "config",
       "title": "配置",
+      "i18n": {
+        "zh-CN": "配置",
+        "en-US": "Configuration"
+      },
       "permission": "system.plugins.config",
       "ui": "schema"
     },
     {
       "key": "templates",
       "title": "模板",
+      "i18n": {
+        "zh-CN": "模板",
+        "en-US": "Templates"
+      },
       "permission": "system.plugins.config",
       "ui": "component",
       "component": "sms-aliyun-templates"
@@ -38,6 +56,10 @@
     {
       "key": "test",
       "title": "测试",
+      "i18n": {
+        "zh-CN": "测试",
+        "en-US": "Test"
+      },
       "permission": "system.plugins.config",
       "ui": "schema"
     }

@@ -53,7 +53,11 @@
     "devOnlyTag": "仅开发",
     "devOnlyUnavailableTag": "生产不可用",
     "devOnlyTooltipDev": "此模块仅可在开发环境（local / development）使用",
-    "devOnlyTooltipProd": "当前为生产环境，此模块功能已禁用"
+    "devOnlyTooltipProd": "当前为生产环境，此模块功能已禁用",
+    "techInfo": "技术与运行信息",
+    "rawManifest": "原始清单",
+    "copyJson": "复制 JSON",
+    "copied": "已复制"
   },
   "codegen": {
     "entity": "代码生成配置",
@@ -169,7 +173,7 @@
     "uninstallConfirm": "确定卸载主题【{0}】吗？仅取消安装状态，不删除 themes 目录文件。卸载后可再删除。",
     "delete": "删除",
     "deleteTitle": "删除主题",
-    "deleteConfirm": "确定删除主题【{0}】吗？将移除 themes 目录下的文件，且不可恢复。仅未安装主题可删。",
+    "deleteConfirm": "确定删除主题【{0}】吗？将移除 themes 目录下的文件，且不可恢复。",
     "deleteSuccess": "主题已删除",
     "batchInstall": "批量安装",
     "batchInstallConfirm": "确定安装选中的 {0} 个主题吗？",

@@ -4,7 +4,17 @@
   "title": "默认主题",
   "version": "1.1.0",
   "type": "frontend",
-  "description": "Starship 默认前台主题（Hello Elementor 风格 Blade）",
+  "description": "Starship 默认主题",
+  "i18n": {
+    "title": {
+      "zh-CN": "默认主题",
+      "en-US": "Default Theme"
+    },
+    "description": {
+      "zh-CN": "Starship 默认主题",
+      "en-US": "Starship default theme"
+    }
+  },
   "author": "Starship Admin",
   "cover": "cover.svg",
   "require": {

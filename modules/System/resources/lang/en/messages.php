@@ -112,4 +112,21 @@ return [
     'language_default_cannot_disable' => 'The default language cannot be disabled.',
     'language_default_cannot_hide_portal' => 'The default language must remain visible on the portal.',
     'language_portal_requires_enabled' => 'Please enable this language before exposing it to the portal.',
+    'theme_types' => [
+        'frontend' => 'Frontend',
+        'admin' => 'Admin',
+    ],
+    'theme_status' => [
+        '0' => 'Not Installed',
+        '1' => 'Installed',
+        '2' => 'Enabled',
+        '3' => 'Disabled',
+        'active_suffix' => ' / Active',
+    ],
+    'plugin_status' => [
+        '0' => 'Not Installed',
+        '1' => 'Installed',
+        '2' => 'Enabled',
+        '3' => 'Disabled',
+    ],
 ];

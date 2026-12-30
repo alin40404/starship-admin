@@ -435,4 +435,66 @@ final class SystemI18n
 
         return '';
     }
+
+    /**
+     * 从主题/插件 manifest.json 提取指定字段的多语言 map。
+     * 同时兼容 `i18n.{field}.{locale}` 与 `i18n.{locale}.{field}` 两种结构。
+     *
+     * @param  array<string, mixed>  $manifest
+     * @return array<string, string>
+     */
+    public static function extractManifestFieldMap(
+        array $manifest,
+        string $field,
+        ?string $fallback = null,
+    ): array {
+        $result = [];
+        $i18n = $manifest['i18n'] ?? null;
+
+        if (is_array($i18n)) {
+            if (isset($i18n[$field]) && is_array($i18n[$field])) {
+                foreach ($i18n[$field] as $locale => $value) {
+                    if (is_string($locale) && is_scalar($value)) {
+                        $trimmed = trim((string) $value);
+                        if ($trimmed !== '') {
+                            $result[$locale] = $trimmed;
+                        }
+                    }
+                }
+            } else {
+                foreach ($i18n as $locale => $bucket) {
+                    if (is_string($locale) && is_array($bucket) && isset($bucket[$field]) && is_scalar($bucket[$field])) {
+                        $trimmed = trim((string) $bucket[$field]);
+                        if ($trimmed !== '') {
+                            $result[$locale] = $trimmed;
+                        }
+                    }
+                }
+            }
+        }
+
+        $fallbackText = trim((string) ($fallback ?? ''));
+        if ($result === [] && $fallbackText !== '') {
+            $result[self::defaultCode(false)] = $fallbackText;
+        }
+
+        return $result;
+    }
+
+    /**
+     * 解析主题/插件 manifest.json 的本地化字段值。
+     *
+     * @param  array<string, mixed>  $manifest
+     */
+    public static function resolveManifestField(
+        array $manifest,
+        string $field,
+        ?string $fallback = null,
+        ?string $preferred = null,
+    ): string {
+        $map = self::extractManifestFieldMap($manifest, $field, $fallback);
+        $resolved = self::resolve($map, $preferred ?? app()->getLocale());
+
+        return $resolved !== '' ? $resolved : trim((string) ($fallback ?? ''));
+    }
 }

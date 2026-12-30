@@ -259,4 +259,51 @@ class FoundationI18nFeatureTest extends TestCase
             ->assertJsonPath('data.name', 'Legacy Site')
             ->assertJsonPath('data.name_i18n.zh-CN', 'Legacy Site');
     }
+
+    public function test_plugins_and_themes_manifest_i18n(): void
+    {
+        $headers = $this->asSuperAdmin();
+
+        // 插件列表：中英文标题、描述、类型与页签标题应随 Accept-Language 切换
+        $zhPlugins = $this->withHeaders(array_merge($headers, ['Accept-Language' => 'zh-CN']))
+            ->getJson('/admin-api/dev/plugins')
+            ->assertOk();
+        $zhMail = collect($zhPlugins->json('data.items'))->firstWhere('slug', 'mail-smtp');
+        $this->assertNotNull($zhMail);
+        $this->assertSame('SMTP 邮件', $zhMail['title']);
+        $this->assertSame('邮件', $zhMail['type_label']);
+        $this->assertSame('配置', collect($zhMail['pages'])->firstWhere('key', 'config')['title'] ?? null);
+        $this->assertSame('支付方式', collect($zhPlugins->json('data.types'))->firstWhere('value', 'payment')['label'] ?? null);
+
+        $enPlugins = $this->withHeaders(array_merge($headers, ['Accept-Language' => 'en-US']))
+            ->getJson('/admin-api/dev/plugins')
+            ->assertOk();
+        $enMail = collect($enPlugins->json('data.items'))->firstWhere('slug', 'mail-smtp');
+        $this->assertNotNull($enMail);
+        $this->assertSame('SMTP Mail', $enMail['title']);
+        $this->assertSame('Email', $enMail['type_label']);
+        $this->assertSame('Configuration', collect($enMail['pages'])->firstWhere('key', 'config')['title'] ?? null);
+        $this->assertSame('Payment', collect($enPlugins->json('data.types'))->firstWhere('value', 'payment')['label'] ?? null);
+        $this->assertStringContainsString('SMTP email delivery adapter plugin', (string) $enMail['description']);
+
+        // 主题列表：仅在仓库包含 default/corporate 主题时校验（如 starship-admin）
+        if (is_file(dirname(base_path()).'/themes/default/theme.json')) {
+            $zhThemes = $this->withHeaders(array_merge($headers, ['Accept-Language' => 'zh-CN']))
+                ->getJson('/admin-api/dev/themes')
+                ->assertOk();
+            $zhDefault = collect($zhThemes->json('data'))->firstWhere('slug', 'default');
+            $this->assertNotNull($zhDefault);
+            $this->assertSame('默认主题', $zhDefault['title']);
+            $this->assertSame('前台', $zhDefault['type_label']);
+
+            $enThemes = $this->withHeaders(array_merge($headers, ['Accept-Language' => 'en-US']))
+                ->getJson('/admin-api/dev/themes')
+                ->assertOk();
+            $enDefault = collect($enThemes->json('data'))->firstWhere('slug', 'default');
+            $this->assertNotNull($enDefault);
+            $this->assertSame('Default Theme', $enDefault['title']);
+            $this->assertSame('Frontend', $enDefault['type_label']);
+            $this->assertStringContainsString('Starship default theme', (string) $enDefault['description']);
+        }
+    }
 }

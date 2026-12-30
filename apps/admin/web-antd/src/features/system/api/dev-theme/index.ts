@@ -5,8 +5,13 @@ export interface ThemeRow {
   slug: string;
   title: string;
   type: string;
+  type_label?: string;
   version: string;
   description: string | null;
+  i18n?: {
+    description?: Record<string, string>;
+    title?: Record<string, string>;
+  };
   author: string | null;
   directory: string;
   status: number;

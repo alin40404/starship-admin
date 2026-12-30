@@ -1,11 +1,12 @@
 <script lang="ts" setup>
 import type { ThemeRow } from '#/features/system/api/dev-theme';
 
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { Page } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/icons';
+import { preferences } from '@vben/preferences';
 
 import { Button, Input, message, Modal, Spin } from 'ant-design-vue';
 
@@ -26,6 +27,7 @@ import FlowView from './modules/flow-view.vue';
 
 const detailDrawerRef = ref<InstanceType<typeof DetailDrawer>>();
 const loading = ref(false);
+const actionBusy = ref(false);
 const keyword = ref('');
 const allRows = ref<ThemeRow[]>([]);
 
@@ -49,6 +51,7 @@ const filteredRows = computed(() => {
       row.name,
       row.description ?? '',
       row.type,
+      row.type_label ?? '',
     ]
       .join(' ')
       .toLowerCase();
@@ -68,10 +71,21 @@ async function reload() {
 async function runAction(
   action: () => Promise<unknown>,
   successMessage: string,
+  options?: { closeDetailSlug?: string; refreshDetailSlug?: string },
 ) {
-  await action();
-  message.success(successMessage);
-  await reload();
+  actionBusy.value = true;
+  try {
+    await action();
+    message.success(successMessage);
+    await reload();
+    if (options?.closeDetailSlug) {
+      detailDrawerRef.value?.closeIfOpen(options.closeDetailSlug);
+    } else if (options?.refreshDetailSlug) {
+      await detailDrawerRef.value?.refreshIfOpen(options.refreshDetailSlug);
+    }
+  } finally {
+    actionBusy.value = false;
+  }
 }
 
 function confirmAction(
@@ -82,6 +96,7 @@ function confirmAction(
   Modal.confirm({
     title,
     content,
+    zIndex: 2500,
     okText: $t('common.confirm'),
     cancelText: $t('common.cancel'),
     onOk,
@@ -98,6 +113,7 @@ function onAction(code: string, row: ThemeRow) {
     void runAction(
       () => installTheme(row.slug),
       $t('dev.shared.installSuccess'),
+      { refreshDetailSlug: row.slug },
     );
     return;
   }
@@ -106,6 +122,7 @@ function onAction(code: string, row: ThemeRow) {
     void runAction(
       () => enableTheme(row.slug),
       $t('dev.themes.enabledSuccess'),
+      { refreshDetailSlug: row.slug },
     );
     return;
   }
@@ -118,6 +135,7 @@ function onAction(code: string, row: ThemeRow) {
         await runAction(
           () => switchTheme(row.slug, row.type),
           $t('dev.themes.switchedSuccess'),
+          { refreshDetailSlug: row.slug },
         );
       },
     );
@@ -132,6 +150,7 @@ function onAction(code: string, row: ThemeRow) {
         await runAction(
           () => disableTheme(row.slug),
           $t('dev.themes.disabledSuccess'),
+          { refreshDetailSlug: row.slug },
         );
       },
     );
@@ -146,6 +165,7 @@ function onAction(code: string, row: ThemeRow) {
         await runAction(
           () => uninstallTheme(row.slug),
           $t('dev.shared.uninstallSuccess'),
+          { refreshDetailSlug: row.slug },
         );
       },
     );
@@ -160,6 +180,7 @@ function onAction(code: string, row: ThemeRow) {
         await runAction(
           () => deleteTheme(row.slug),
           $t('dev.themes.deleteSuccess'),
+          { closeDetailSlug: row.slug },
         );
       },
     );
@@ -169,12 +190,25 @@ function onAction(code: string, row: ThemeRow) {
 onMounted(() => {
   void reload();
 });
+
+watch(
+  () => preferences.app.locale,
+  () => {
+    void reload();
+    void detailDrawerRef.value?.refreshIfOpen();
+  },
+);
 </script>
 
 <template>
   <Page auto-content-height>
     <div class="flex h-full min-h-0 flex-col">
-      <DetailDrawer ref="detailDrawerRef" />
+      <DetailDrawer
+        ref="detailDrawerRef"
+        :access="themeAccess"
+        :busy="actionBusy"
+        @action="onAction"
+      />
 
       <div
         class="bg-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border"

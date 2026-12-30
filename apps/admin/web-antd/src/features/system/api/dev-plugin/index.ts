@@ -40,6 +40,10 @@ export interface PluginRow {
   type_label: string;
   version: string;
   description: string | null;
+  i18n?: {
+    description?: Record<string, string>;
+    title?: Record<string, string>;
+  };
   author: string | null;
   directory: string;
   namespace: string | null;

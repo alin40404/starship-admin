@@ -53,7 +53,11 @@
     "devOnlyTag": "Dev only",
     "devOnlyUnavailableTag": "Unavailable in prod",
     "devOnlyTooltipDev": "This module is only available in development (local / development).",
-    "devOnlyTooltipProd": "Production environment: this module is disabled."
+    "devOnlyTooltipProd": "Production environment: this module is disabled.",
+    "techInfo": "Technical & Runtime Info",
+    "rawManifest": "Raw Manifest",
+    "copyJson": "Copy JSON",
+    "copied": "Copied"
   },
   "codegen": {
     "entity": "Codegen Config",
@@ -169,7 +173,7 @@
     "uninstallConfirm": "Uninstall theme [{0}]? This only clears install status and keeps files under themes/. You can delete afterward.",
     "delete": "Delete",
     "deleteTitle": "Delete Theme",
-    "deleteConfirm": "Delete theme [{0}]? This removes files under themes/ permanently. Only uninstalled themes can be deleted.",
+    "deleteConfirm": "Delete theme [{0}]? This removes files under themes/ permanently.",
     "deleteSuccess": "Theme deleted",
     "batchInstall": "Batch Install",
     "batchInstallConfirm": "Install {0} selected theme(s)?",
