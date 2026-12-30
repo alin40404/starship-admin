@@ -315,6 +315,8 @@ Route::middleware(['api', 'admin.installed', 'admin.forbidden_ip', 'admin.mainte
             ->middleware('admin.permission:'.LanguagePermissions::CREATE);
         Route::post('languages/batch-status', [LanguageController::class, 'batchUpdateStatus'])
             ->middleware('admin.permission:'.LanguagePermissions::BATCH_STATUS);
+        Route::post('languages/batch-fallback', [LanguageController::class, 'batchUpdateFallback'])
+            ->middleware('admin.permission:'.LanguagePermissions::UPDATE);
         Route::post('languages/batch-delete', [LanguageController::class, 'batchDestroy'])
             ->middleware('admin.permission:'.LanguagePermissions::BATCH_DELETE);
         Route::get('languages/{id}', [LanguageController::class, 'show'])

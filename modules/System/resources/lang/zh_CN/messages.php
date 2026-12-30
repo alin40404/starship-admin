@@ -118,6 +118,9 @@ return [
     'language_default_cannot_delete' => '默认语言不允许删除',
     'language_default_cannot_hide_portal' => '默认语言必须保持前台可见',
     'language_portal_requires_enabled' => '请先启用该语言，再开放前台可见',
+    'batch_fallback_updated' => '回退语言已批量更新',
+    'language_fallback_not_found' => '所选回退语言不存在',
+    'language_fallback_cannot_self' => '回退语言不能设置为自身',
     'theme_types' => [
         'frontend' => '前台',
         'admin' => '后台',

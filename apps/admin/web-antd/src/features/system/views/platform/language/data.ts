@@ -4,7 +4,10 @@ import type {
   MobileCrudListConfig,
 } from '#/adapter/mobile-list';
 import type { OnActionClickFn } from '#/adapter/vxe-table';
-import type { LanguageRow } from '#/features/system/api/language';
+import type {
+  LanguageOptionItem,
+  LanguageRow,
+} from '#/features/system/api/language';
 
 import { h } from 'vue';
 
@@ -38,6 +41,23 @@ function getPortalOptions() {
     { label: $t('system.language.portalVisible'), value: 1 },
     { label: $t('system.language.portalHidden'), value: 0 },
   ];
+}
+
+export function buildFallbackLanguageOptions(
+  items: LanguageOptionItem[],
+  excludeCode?: string,
+) {
+  const disabledLabel = $t('system.shared.status.disabled');
+  return items
+    .filter((item) => !excludeCode || item.value !== excludeCode)
+    .map((item) => {
+      const displayName = item.name || item.label || item.value;
+      const suffix = item.enabled === 0 ? ` [${disabledLabel}]` : '';
+      return {
+        label: `${displayName} (${item.value})${suffix}`,
+        value: item.value,
+      };
+    });
 }
 
 export function useGridFormSchema(): VbenFormSchema[] {
@@ -142,10 +162,14 @@ export function buildLanguageFormSchema(): VbenFormSchema[] {
       rules: 'required',
     },
     {
-      component: 'Input',
+      component: 'Select',
       componentProps: {
-        maxlength: 16,
+        allowClear: true,
+        class: 'w-full',
+        optionFilterProp: 'label',
+        options: [],
         placeholder: $t('system.language.fallbackCodePlaceholder'),
+        showSearch: true,
       },
       fieldName: 'fallback_code',
       label: $t('system.language.fallbackCode'),

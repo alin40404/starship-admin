@@ -287,4 +287,86 @@ class LanguageFeatureTest extends TestCase
         $this->assertNull(Language::query()->find($my->id));
         $this->assertNull($tl->fresh()->fallback_code);
     }
+
+    public function test_language_options_include_disabled_and_batch_fallback(): void
+    {
+        $headers = $this->asSuperAdmin();
+
+        $zhCn = Language::query()->where('code', 'zh-CN')->firstOrFail();
+        $enUs = Language::query()->where('code', 'en-US')->firstOrFail();
+        $arAe = Language::query()->where('code', 'ar-AE')->firstOrFail();
+        $arAe->update(['enabled' => 0, 'portal_enabled' => 0]);
+        $viVn = Language::query()->where('code', 'vi-VN')->firstOrFail();
+        $viVn->update(['enabled' => 0, 'portal_enabled' => 0, 'fallback_code' => 'en-US']);
+        SystemI18n::clearCache();
+
+        // 默认不包含停用语言
+        $activeValues = collect(
+            $this->withHeaders($headers)
+                ->getJson('/admin-api/system/language-options')
+                ->assertOk()
+                ->json('data')
+        )->pluck('value')->all();
+        $this->assertContains('zh-CN', $activeValues);
+        $this->assertNotContains('ar-AE', $activeValues);
+
+        // include_disabled=1 包含全部语言（含停用）
+        $allOptions = collect(
+            $this->withHeaders($headers)
+                ->getJson('/admin-api/system/language-options?include_disabled=1')
+                ->assertOk()
+                ->json('data')
+        );
+        $this->assertContains('ar-AE', $allOptions->pluck('value')->all());
+        $arItem = $allOptions->firstWhere('value', 'ar-AE');
+        $this->assertSame(0, $arItem['enabled']);
+
+        // 不存在的回退语言返回 422
+        $this->withHeaders($headers)
+            ->postJson('/admin-api/system/languages/batch-fallback', [
+                'ids' => [$viVn->id],
+                'fallback_code' => 'xx-NOPE',
+            ])
+            ->assertStatus(422);
+
+        // 仅选中目标语言自身时返回 422
+        $this->withHeaders($headers)
+            ->postJson('/admin-api/system/languages/batch-fallback', [
+                'ids' => [$enUs->id],
+                'fallback_code' => 'en-US',
+            ])
+            ->assertStatus(422);
+
+        // 多选包含自身时，自动跳过自身并更新其余语言且递增 lock_version
+        $enVersionBefore = (int) $enUs->lock_version;
+        $viVersionBefore = (int) $viVn->lock_version;
+        $arVersionBefore = (int) $arAe->lock_version;
+
+        $this->withHeaders($headers)
+            ->postJson('/admin-api/system/languages/batch-fallback', [
+                'ids' => [$zhCn->id, $viVn->id, $arAe->id],
+                'fallback_code' => 'zh-CN',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.updated', 2);
+
+        $this->assertSame('zh-CN', $viVn->fresh()->fallback_code);
+        $this->assertSame($viVersionBefore + 1, (int) $viVn->fresh()->lock_version);
+        $this->assertSame('zh-CN', $arAe->fresh()->fallback_code);
+        $this->assertSame($arVersionBefore + 1, (int) $arAe->fresh()->lock_version);
+        $this->assertNull($zhCn->fresh()->fallback_code);
+        $this->assertSame($enVersionBefore, (int) $enUs->fresh()->lock_version);
+
+        // fallback_code 为 null 时批量清空
+        $this->withHeaders($headers)
+            ->postJson('/admin-api/system/languages/batch-fallback', [
+                'ids' => [$viVn->id, $arAe->id],
+                'fallback_code' => null,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.updated', 2);
+
+        $this->assertNull($viVn->fresh()->fallback_code);
+        $this->assertNull($arAe->fresh()->fallback_code);
+    }
 }

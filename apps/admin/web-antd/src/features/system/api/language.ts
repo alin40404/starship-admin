@@ -54,18 +54,22 @@ export function fetchLanguage(id: number) {
   return requestClient.get<LanguageRow>(`/system/languages/${id}`);
 }
 
-export function fetchLanguageOptions() {
-  return requestClient.get<
-    Array<{
-      direction: LanguageDirection;
-      is_default: 0 | 1;
-      is_required: 0 | 1;
-      label: string;
-      name: string;
-      portal_enabled: 0 | 1;
-      value: string;
-    }>
-  >('/system/language-options');
+export interface LanguageOptionItem {
+  direction: LanguageDirection;
+  enabled?: 0 | 1;
+  is_default: 0 | 1;
+  is_required: 0 | 1;
+  label: string;
+  name: string;
+  native_name?: string;
+  portal_enabled: 0 | 1;
+  value: string;
+}
+
+export function fetchLanguageOptions(params?: { include_disabled?: 0 | 1 }) {
+  return requestClient.get<LanguageOptionItem[]>('/system/language-options', {
+    params,
+  });
 }
 
 export function createLanguage(data: LanguagePayload) {
@@ -108,4 +112,14 @@ export function deleteLanguage(id: number) {
 
 export function batchDeleteLanguages(ids: number[]) {
   return requestClient.post<null>('/system/languages/batch-delete', { ids });
+}
+
+export function batchUpdateLanguageFallback(
+  ids: number[],
+  fallback_code: null | string,
+) {
+  return requestClient.post<{ updated: number }>(
+    '/system/languages/batch-fallback',
+    { fallback_code, ids },
+  );
 }

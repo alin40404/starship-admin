@@ -13,11 +13,15 @@ import { ensureActiveLanguages } from '#/composables/use-active-languages';
 import {
   createLanguage,
   fetchLanguage,
+  fetchLanguageOptions,
   updateLanguage,
 } from '#/features/system/api/language';
 import { $t } from '#/locales';
 
-import { buildLanguageFormSchema } from '../data';
+import {
+  buildFallbackLanguageOptions,
+  buildLanguageFormSchema,
+} from '../data';
 
 const emits = defineEmits<{ success: [] }>();
 const { isMobile } = usePreferences();
@@ -106,6 +110,25 @@ async function handleConfirm(popupApi: PopupApi) {
   }
 }
 
+function updateFallbackSelectOptions(
+  items: Awaited<ReturnType<typeof fetchLanguageOptions>>,
+  excludeCode?: string,
+) {
+  formApi.updateSchema([
+    {
+      componentProps: {
+        allowClear: true,
+        class: 'w-full',
+        optionFilterProp: 'label',
+        options: buildFallbackLanguageOptions(items, excludeCode),
+        placeholder: $t('system.language.fallbackCodePlaceholder'),
+        showSearch: true,
+      },
+      fieldName: 'fallback_code',
+    },
+  ]);
+}
+
 function handleOpenChange(popupApi: PopupApi, isOpen: boolean) {
   if (!isOpen) return;
   const data = popupApi.getData<LanguageRow | Record<string, never>>();
@@ -113,15 +136,21 @@ function handleOpenChange(popupApi: PopupApi, isOpen: boolean) {
   if (editingId.value) {
     popupApi.setState({ loading: true });
   } else {
+    const seq = ++requestSeq;
     editingLockVersion.value = 0;
     void formApi.resetForm();
     void formApi.setValues({
       direction: 'ltr',
       enabled: 1,
+      fallback_code: undefined,
       is_default: 0,
       is_required: 0,
       portal_enabled: 0,
       sort: 0,
+    });
+    void fetchLanguageOptions({ include_disabled: 1 }).then((options) => {
+      if (seq !== requestSeq) return;
+      updateFallbackSelectOptions(options);
     });
   }
 }
@@ -130,14 +159,18 @@ async function handleOpened(popupApi: PopupApi) {
   if (!editingId.value) return;
   const seq = ++requestSeq;
   try {
-    const detail = await fetchLanguage(editingId.value);
+    const [detail, options] = await Promise.all([
+      fetchLanguage(editingId.value),
+      fetchLanguageOptions({ include_disabled: 1 }),
+    ]);
     if (seq !== requestSeq) return;
     editingLockVersion.value = Number(detail.lock_version ?? 0);
+    updateFallbackSelectOptions(options, detail.code);
     await formApi.setValues({
       code: detail.code,
       direction: detail.direction,
       enabled: detail.enabled,
-      fallback_code: detail.fallback_code || '',
+      fallback_code: detail.fallback_code || undefined,
       is_default: detail.is_default,
       is_required: detail.is_required,
       laravel_locale: detail.laravel_locale || '',

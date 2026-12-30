@@ -118,6 +118,9 @@ return [
     'language_default_cannot_delete' => 'The default language cannot be deleted.',
     'language_default_cannot_hide_portal' => 'The default language must remain visible on the portal.',
     'language_portal_requires_enabled' => 'Please enable this language before exposing it to the portal.',
+    'batch_fallback_updated' => 'Fallback language updated in batch.',
+    'language_fallback_not_found' => 'Selected fallback language does not exist.',
+    'language_fallback_cannot_self' => 'A language cannot fall back to itself.',
     'theme_types' => [
         'frontend' => 'Frontend',
         'admin' => 'Admin',

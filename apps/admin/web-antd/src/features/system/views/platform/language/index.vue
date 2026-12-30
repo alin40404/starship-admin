@@ -1,21 +1,26 @@
 <script lang="ts" setup>
 import type { OnActionClickParams, VxeTableGridOptions } from '#/adapter/vxe-table';
-import type { LanguageRow } from '#/features/system/api/language';
+import type {
+  LanguageOptionItem,
+  LanguageRow,
+} from '#/features/system/api/language';
 
 import { computed, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
-import { Page } from '@vben/common-ui';
+import { Page, useVbenModal } from '@vben/common-ui';
 import { Plus } from '@vben/icons';
 
-import { Button, message, Modal } from 'ant-design-vue';
+import { Button, message, Modal, Select } from 'ant-design-vue';
 
 import { useResponsiveCrud } from '#/adapter/mobile-list';
 import { ensureActiveLanguages } from '#/composables/use-active-languages';
 import {
   batchDeleteLanguages,
+  batchUpdateLanguageFallback,
   batchUpdateLanguageStatus,
   deleteLanguage,
+  fetchLanguageOptions,
   fetchLanguagePage,
   updateLanguagePortalStatus,
   updateLanguageSort,
@@ -26,6 +31,7 @@ import { $t } from '#/locales';
 import { formatBatchActionLabel } from '#/utils/batch-status';
 
 import {
+  buildFallbackLanguageOptions,
   buildLanguageMobileCrudConfig,
   useColumns,
   useGridFormSchema,
@@ -277,11 +283,96 @@ function onBatchStatus(enabled: 0 | 1) {
     },
   });
 }
+
+const batchFallbackCode = ref<string | undefined>(undefined);
+const batchFallbackSource = ref<LanguageOptionItem[]>([]);
+const batchFallbackLoading = ref(false);
+let batchFallbackSeq = 0;
+
+const batchFallbackOptions = computed(() => {
+  const excludeCode =
+    selectedRows.value.length === 1 ? selectedRows.value[0]?.code : undefined;
+  return buildFallbackLanguageOptions(batchFallbackSource.value, excludeCode);
+});
+
+const [BatchFallbackModal, batchFallbackModalApi] = useVbenModal({
+  centered: true,
+  class: 'w-[460px]',
+  closeOnClickModal: true,
+  overlayBlur: 4,
+  async onConfirm() {
+    const ids = selectedRows.value.map((row) => row.id);
+    if (ids.length === 0) {
+      batchFallbackModalApi.close();
+      return;
+    }
+    batchFallbackModalApi.lock();
+    try {
+      await batchUpdateLanguageFallback(
+        ids,
+        batchFallbackCode.value?.trim() || null,
+      );
+      void ensureActiveLanguages(true);
+      message.success($t('system.language.batchFallbackSuccess'));
+      batchFallbackModalApi.close();
+      clearSelection();
+      reload();
+    } finally {
+      batchFallbackModalApi.unlock();
+    }
+  },
+  onOpenChange(isOpen: boolean) {
+    if (!isOpen) return;
+    batchFallbackCode.value = undefined;
+    const seq = ++batchFallbackSeq;
+    batchFallbackLoading.value = true;
+    void fetchLanguageOptions({ include_disabled: 1 })
+      .then((options) => {
+        if (seq !== batchFallbackSeq) return;
+        batchFallbackSource.value = options;
+      })
+      .finally(() => {
+        if (seq === batchFallbackSeq) {
+          batchFallbackLoading.value = false;
+        }
+      });
+  },
+});
+
+function onOpenBatchFallback() {
+  if (selectedRows.value.length === 0) return;
+  batchFallbackModalApi.open();
+}
 </script>
 
 <template>
   <Page auto-content-height>
     <LanguageForm ref="formRef" @success="reload" />
+    <BatchFallbackModal :title="$t('system.language.batchFallbackTitle')">
+      <div class="space-y-3 py-1">
+        <div class="text-sm text-foreground">
+          {{ $t('system.language.batchFallbackSummary', [selectedRows.length]) }}
+        </div>
+        <div>
+          <div class="mb-1.5 text-sm font-medium text-foreground">
+            {{ $t('system.language.fallbackCode') }}
+          </div>
+          <Select
+            v-model:value="batchFallbackCode"
+            allow-clear
+            class="w-full"
+            :loading="batchFallbackLoading"
+            option-filter-prop="label"
+            :options="batchFallbackOptions"
+            :placeholder="$t('system.language.batchFallbackPlaceholder')"
+            show-search
+          />
+        </div>
+        <div class="text-xs text-muted-foreground">
+          {{ $t('system.language.batchFallbackHint') }}
+        </div>
+      </div>
+    </BatchFallbackModal>
     <CrudView>
       <template #toolbar-actions>
         <div v-if="selectedRows.length > 0" class="vxe-grid-batch-toolbar">
@@ -324,6 +415,19 @@ function onBatchStatus(enabled: 0 | 1) {
                 'system.shared.batchDisable',
                 'system.shared.batchDisableWithCount',
                 disableTargetRows.length,
+              )
+            }}
+          </Button>
+          <Button
+            v-if="hasAccessByCodes([LANGUAGE_PERMISSIONS.UPDATE])"
+            class="ml-2"
+            @click="onOpenBatchFallback"
+          >
+            {{
+              formatBatchActionLabel(
+                'system.language.batchFallback',
+                'system.language.batchFallbackWithCount',
+                selectedRows.length,
               )
             }}
           </Button>

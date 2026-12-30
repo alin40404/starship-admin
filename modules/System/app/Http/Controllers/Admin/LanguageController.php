@@ -45,17 +45,40 @@ class LanguageController extends Controller
 
     /**
      * 需登录无按钮权限（/admin-api/system/language-options）：供表单下拉选择器使用。
+     * 支持 ?include_disabled=1 返回全量已配置语言（如回退语言选择）。
      */
-    public function options(): JsonResponse
+    public function options(Request $request): JsonResponse
     {
-        $options = SystemI18n::activeLanguages()
+        $includeDisabled = $request->boolean('include_disabled');
+
+        $source = $includeDisabled
+            ? Language::query()
+                ->orderByDesc('is_default')
+                ->orderBy('sort')
+                ->orderBy('id')
+                ->get()
+                ->map(static fn (Language $lang): array => [
+                    'code' => (string) $lang->code,
+                    'name' => (string) $lang->name,
+                    'native_name' => (string) $lang->native_name,
+                    'direction' => (string) $lang->direction,
+                    'is_default' => (int) $lang->is_default,
+                    'is_required' => (int) $lang->is_required,
+                    'enabled' => (int) $lang->enabled,
+                    'portal_enabled' => (int) $lang->portal_enabled,
+                ])
+            : SystemI18n::activeLanguages();
+
+        $options = $source
             ->map(static fn (array $lang): array => [
                 'value' => (string) ($lang['code'] ?? ''),
                 'label' => (string) (($lang['native_name'] ?? '') ?: ($lang['name'] ?? $lang['code'] ?? '')),
                 'name' => (string) ($lang['name'] ?? ''),
+                'native_name' => (string) ($lang['native_name'] ?? ''),
                 'direction' => (string) ($lang['direction'] ?? 'ltr'),
                 'is_default' => (int) ($lang['is_default'] ?? 0),
                 'is_required' => (int) ($lang['is_required'] ?? 0),
+                'enabled' => (int) ($lang['enabled'] ?? 1),
                 'portal_enabled' => (int) ($lang['portal_enabled'] ?? 0),
             ])
             ->values();
@@ -435,5 +458,48 @@ class LanguageController extends Controller
         SystemI18n::clearCache();
 
         return ApiResponse::success(null, __('system::messages.batch_deleted'));
+    }
+
+    public function batchUpdateFallback(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+            'fallback_code' => ['nullable', 'string', 'max:16'],
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $data['ids'])));
+        $rawFallback = isset($data['fallback_code']) ? trim((string) $data['fallback_code']) : '';
+        $fallbackCode = $rawFallback !== '' ? $rawFallback : null;
+
+        if ($fallbackCode !== null) {
+            if (! Language::query()->where('code', $fallbackCode)->exists()) {
+                return ApiResponse::error(__('system::messages.language_fallback_not_found'), 422);
+            }
+
+            $targetQuery = Language::query()
+                ->whereIn('id', $ids)
+                ->where('code', '!=', $fallbackCode);
+
+            if (! (clone $targetQuery)->exists() && Language::query()->whereIn('id', $ids)->exists()) {
+                return ApiResponse::error(__('system::messages.language_fallback_cannot_self'), 422);
+            }
+
+            $updated = $targetQuery->update([
+                'fallback_code' => $fallbackCode,
+                'lock_version' => DB::raw('lock_version + 1'),
+            ]);
+        } else {
+            $updated = Language::query()
+                ->whereIn('id', $ids)
+                ->update([
+                    'fallback_code' => null,
+                    'lock_version' => DB::raw('lock_version + 1'),
+                ]);
+        }
+
+        SystemI18n::clearCache();
+
+        return ApiResponse::success(['updated' => $updated], __('system::messages.batch_fallback_updated'));
     }
 }
