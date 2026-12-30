@@ -4,7 +4,7 @@ import type {
   PluginTypeOption,
 } from '#/features/system/api/dev-plugin';
 
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { Page } from '@vben/common-ui';
@@ -33,7 +33,9 @@ import FlowView from './modules/flow-view.vue';
 const detailDrawerRef = ref<InstanceType<typeof DetailDrawer>>();
 const configDrawerRef = ref<InstanceType<typeof ConfigDrawer>>();
 const loading = ref(false);
+const refreshing = ref(false);
 const actionBusy = ref(false);
+let spinTimer: ReturnType<typeof setTimeout> | null = null;
 const keyword = ref('');
 const typeFilter = ref('all');
 const allRows = ref<PluginRow[]>([]);
@@ -117,13 +119,28 @@ const filteredRows = computed(() => {
 });
 
 async function reload() {
+  if (spinTimer) {
+    clearTimeout(spinTimer);
+    spinTimer = null;
+  }
+  const startedAt = Date.now();
   loading.value = true;
+  refreshing.value = true;
   try {
     const result = await fetchPlugins();
     allRows.value = result.items;
     typeCatalog.value = result.types;
   } finally {
     loading.value = false;
+    const remain = Math.max(0, 360 - (Date.now() - startedAt));
+    if (remain > 0) {
+      spinTimer = setTimeout(() => {
+        refreshing.value = false;
+        spinTimer = null;
+      }, remain);
+    } else {
+      refreshing.value = false;
+    }
   }
 }
 
@@ -259,6 +276,13 @@ onMounted(() => {
   void reload();
 });
 
+onBeforeUnmount(() => {
+  if (spinTimer) {
+    clearTimeout(spinTimer);
+    spinTimer = null;
+  }
+});
+
 watch(
   () => preferences.app.locale,
   () => {
@@ -333,8 +357,12 @@ watch(
                 {{ $t('dev.plugins.totalCount', [filteredRows.length]) }}
               </span>
             </div>
-            <Button :loading="loading" @click="reload">
-              <IconifyIcon class="size-4" icon="lucide:refresh-cw" />
+            <Button class="refresh-btn" :disabled="loading" @click="reload">
+              <IconifyIcon
+                class="size-4 shrink-0"
+                :class="{ 'refresh-icon--spinning': refreshing }"
+                icon="lucide:refresh-cw"
+              />
               {{ $t('common.refresh') }}
             </Button>
           </div>
@@ -389,7 +417,7 @@ watch(
   padding: 0 16px;
   border-bottom: 1px solid hsl(var(--border));
   color: hsl(var(--foreground));
-  font-size: 18px;
+  font-size: calc(var(--font-size-base, 16px) * 18 / 16);
   font-weight: 700;
   line-height: 1.2;
   pointer-events: none;
@@ -415,7 +443,7 @@ watch(
   border-radius: var(--radius);
   background: transparent;
   color: hsl(var(--foreground));
-  font-size: 13px;
+  font-size: var(--admin-font-control, calc(var(--font-size-base, 16px) * 13 / 16));
   line-height: 1.4;
   text-align: left;
   cursor: pointer;
@@ -462,7 +490,7 @@ watch(
   border-radius: 999px;
   background: hsl(var(--muted) / 0.85);
   color: hsl(var(--muted-foreground));
-  font-size: 11px;
+  font-size: var(--admin-font-search-xs, calc(var(--font-size-base, 16px) * 11 / 16));
   font-weight: 500;
   line-height: 1.45;
   text-align: center;
@@ -525,6 +553,27 @@ watch(
 
 .plugin-content {
   min-width: 0;
+}
+
+.refresh-btn {
+  display: inline-flex;
+  gap: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.refresh-icon--spinning {
+  animation: refresh-spin 0.36s linear infinite;
+}
+
+@keyframes refresh-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @media (max-width: 768px) {

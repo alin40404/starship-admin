@@ -276,7 +276,7 @@ function canSwitch(row: ThemeRow) {
   border-radius: 999px;
   background: hsl(142 71% 35%);
   color: #fff;
-  font-size: 12px;
+  font-size: var(--admin-font-search-sm, calc(var(--font-size-base, 16px) * 12 / 16));
   font-weight: 600;
   line-height: 1.5;
   letter-spacing: 0.02em;
@@ -322,7 +322,7 @@ function canSwitch(row: ThemeRow) {
   margin: 0;
   overflow: hidden;
   color: hsl(var(--muted-foreground));
-  font-size: 13px;
+  font-size: var(--admin-font-control, calc(var(--font-size-base, 16px) * 13 / 16));
   line-height: 1.5;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -339,11 +339,11 @@ function canSwitch(row: ThemeRow) {
   border-top: 1px solid hsl(var(--border));
 }
 
-.theme-card__version-tag {
+.theme-card__version-tag.ant-tag {
   margin: 0 !important;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--admin-font-search-xs, calc(var(--font-size-base, 16px) * 11 / 16)) !important;
+  line-height: 1.5;
 }
 
 .theme-card__actions {
@@ -360,7 +360,7 @@ function canSwitch(row: ThemeRow) {
   border-radius: var(--radius);
   background: transparent;
   color: hsl(var(--foreground));
-  font-size: 12px;
+  font-size: var(--admin-font-search-sm, calc(var(--font-size-base, 16px) * 12 / 16));
   line-height: 1.5;
   cursor: pointer;
 }

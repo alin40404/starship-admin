@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { ThemeRow } from '#/features/system/api/dev-theme';
 
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { Page } from '@vben/common-ui';
@@ -27,7 +27,9 @@ import FlowView from './modules/flow-view.vue';
 
 const detailDrawerRef = ref<InstanceType<typeof DetailDrawer>>();
 const loading = ref(false);
+const refreshing = ref(false);
 const actionBusy = ref(false);
+let spinTimer: ReturnType<typeof setTimeout> | null = null;
 const keyword = ref('');
 const allRows = ref<ThemeRow[]>([]);
 
@@ -60,11 +62,26 @@ const filteredRows = computed(() => {
 });
 
 async function reload() {
+  if (spinTimer) {
+    clearTimeout(spinTimer);
+    spinTimer = null;
+  }
+  const startedAt = Date.now();
   loading.value = true;
+  refreshing.value = true;
   try {
     allRows.value = await fetchThemes();
   } finally {
     loading.value = false;
+    const remain = Math.max(0, 360 - (Date.now() - startedAt));
+    if (remain > 0) {
+      spinTimer = setTimeout(() => {
+        refreshing.value = false;
+        spinTimer = null;
+      }, remain);
+    } else {
+      refreshing.value = false;
+    }
   }
 }
 
@@ -192,6 +209,13 @@ onMounted(() => {
   void reload();
 });
 
+onBeforeUnmount(() => {
+  if (spinTimer) {
+    clearTimeout(spinTimer);
+    spinTimer = null;
+  }
+});
+
 watch(
   () => preferences.app.locale,
   () => {
@@ -235,8 +259,12 @@ watch(
               {{ $t('dev.themes.totalCount', [allRows.length]) }}
             </span>
           </div>
-          <Button :loading="loading" @click="reload">
-            <IconifyIcon class="size-4" icon="lucide:refresh-cw" />
+          <Button class="refresh-btn" :disabled="loading" @click="reload">
+            <IconifyIcon
+              class="size-4 shrink-0"
+              :class="{ 'refresh-icon--spinning': refreshing }"
+              icon="lucide:refresh-cw"
+            />
             {{ $t('common.refresh') }}
           </Button>
         </div>
@@ -290,5 +318,26 @@ watch(
   font-size: 0.875rem;
   line-height: 1.5;
   white-space: nowrap;
+}
+
+.refresh-btn {
+  display: inline-flex;
+  gap: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.refresh-icon--spinning {
+  animation: refresh-spin 0.36s linear infinite;
+}
+
+@keyframes refresh-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
 }
 </style>

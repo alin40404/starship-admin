@@ -323,22 +323,22 @@ function switchLabel(row: PluginRow) {
   min-width: 0;
   overflow: hidden;
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: var(--admin-font-search-sm, calc(var(--font-size-base, 16px) * 12 / 16));
   line-height: 1.4;
   white-space: nowrap;
 }
 
-.plugin-card__type-tag {
+.plugin-card__type-tag.ant-tag {
   margin: 0 !important;
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--admin-font-search-xs, calc(var(--font-size-base, 16px) * 11 / 16)) !important;
+  line-height: 1.5;
 }
 
-.plugin-card__version-tag {
+.plugin-card__version-tag.ant-tag {
   margin: 0 !important;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--admin-font-search-xs, calc(var(--font-size-base, 16px) * 11 / 16)) !important;
+  line-height: 1.5;
 }
 
 .plugin-card__desc {
@@ -346,7 +346,7 @@ function switchLabel(row: PluginRow) {
   margin: 0;
   overflow: hidden;
   color: hsl(var(--muted-foreground));
-  font-size: 14px;
+  font-size: calc(var(--font-size-base, 16px) * 14 / 16);
   line-height: 1.55;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -372,7 +372,7 @@ function switchLabel(row: PluginRow) {
 
 .plugin-card__switch-label {
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: var(--admin-font-search-sm, calc(var(--font-size-base, 16px) * 12 / 16));
   line-height: 1.4;
 }
 
@@ -389,7 +389,7 @@ function switchLabel(row: PluginRow) {
   border-radius: var(--radius);
   background: transparent;
   color: hsl(var(--foreground));
-  font-size: 12px;
+  font-size: var(--admin-font-search-sm, calc(var(--font-size-base, 16px) * 12 / 16));
   line-height: 1.5;
   cursor: pointer;
 }

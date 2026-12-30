@@ -43,7 +43,7 @@ const drawerTitle = computed(() =>
 const [DetailModal, modalApi] = useVbenModal({
   centered: true,
   class: 'w-[min(92vw,760px)]',
-  closeOnClickModal: false,
+  closeOnClickModal: true,
   footer: true,
   footerClass: 'px-5 py-3',
   fullscreenButton: true,
@@ -186,7 +186,7 @@ defineExpose({ close, open: show, refreshIfOpen });
           </div>
 
           <div class="plugin-hero__tags">
-            <Tag v-if="detail.type" class="!m-0" color="blue">
+            <Tag v-if="detail.type" class="detail-compact-tag" color="blue">
               {{ detail.type_label || detail.type }}
             </Tag>
             <Tag class="detail-mono-tag">v{{ detail.version }}</Tag>
@@ -296,6 +296,7 @@ defineExpose({ close, open: show, refreshIfOpen });
           </Button>
           <Button
             v-if="canDisable(detail)"
+            class="detail-btn--warning"
             :disabled="busy"
             @click="emitAction('disable')"
           >
@@ -311,6 +312,7 @@ defineExpose({ close, open: show, refreshIfOpen });
           </Button>
           <Button
             v-if="canEnable(detail)"
+            class="detail-btn--success"
             :loading="busy"
             type="primary"
             @click="emitAction('enable')"
@@ -402,11 +404,17 @@ defineExpose({ close, open: show, refreshIfOpen });
   align-items: center;
 }
 
-.detail-mono-tag {
+.detail-mono-tag.ant-tag {
   margin: 0 !important;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--admin-font-search-xs, calc(var(--font-size-base, 16px) * 11 / 16)) !important;
+  line-height: 1.5;
+}
+
+.detail-compact-tag.ant-tag {
+  margin: 0 !important;
+  font-size: var(--admin-font-search-xs, calc(var(--font-size-base, 16px) * 11 / 16)) !important;
+  line-height: 1.5;
 }
 
 .plugin-hero__desc {
@@ -418,7 +426,7 @@ defineExpose({ close, open: show, refreshIfOpen });
 
 .plugin-hero__meta {
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: var(--admin-font-search-sm, calc(var(--font-size-base, 16px) * 12 / 16));
 }
 
 .detail-card {
@@ -456,14 +464,14 @@ defineExpose({ close, open: show, refreshIfOpen });
 .detail-kv-label {
   margin-bottom: 4px;
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: var(--admin-font-search-sm, calc(var(--font-size-base, 16px) * 12 / 16));
   line-height: 1.4;
 }
 
 .detail-kv-value {
   margin: 0;
   color: hsl(var(--foreground));
-  font-size: 13.5px;
+  font-size: calc(var(--font-size-base, 16px) * 13.5 / 16);
   line-height: 1.5;
   word-break: break-word;
 }
@@ -497,7 +505,7 @@ defineExpose({ close, open: show, refreshIfOpen });
   display: inline-block;
   margin-right: 6px;
   color: hsl(var(--muted-foreground));
-  font-size: 11px;
+  font-size: var(--admin-font-search-xs, calc(var(--font-size-base, 16px) * 11 / 16));
   content: '▸';
   transition: transform 0.15s ease;
 }
@@ -514,7 +522,7 @@ defineExpose({ close, open: show, refreshIfOpen });
   border-top: 1px solid hsl(var(--border));
   background: hsl(var(--muted) / 0.35);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 12px;
+  font-size: var(--admin-font-search-sm, calc(var(--font-size-base, 16px) * 12 / 16));
   line-height: 1.6;
 }
 
@@ -533,6 +541,40 @@ defineExpose({ close, open: show, refreshIfOpen });
   gap: 8px;
   align-items: center;
   justify-content: flex-end;
+}
+
+.detail-btn--warning.ant-btn {
+  border-color: hsl(32 95% 44%);
+  background: hsl(32 95% 44%);
+  color: #fff;
+}
+
+.detail-btn--warning.ant-btn:not(:disabled):hover,
+.detail-btn--warning.ant-btn:not(:disabled):focus {
+  border-color: hsl(32 95% 38%);
+  background: hsl(32 95% 38%);
+  color: #fff;
+}
+
+.detail-btn--warning.ant-btn:disabled {
+  opacity: 0.6;
+}
+
+.detail-btn--success.ant-btn {
+  border-color: hsl(142 71% 40%);
+  background: hsl(142 71% 40%);
+  color: #fff;
+}
+
+.detail-btn--success.ant-btn:not(:disabled):hover,
+.detail-btn--success.ant-btn:not(:disabled):focus {
+  border-color: hsl(142 71% 35%);
+  background: hsl(142 71% 35%);
+  color: #fff;
+}
+
+.detail-btn--success.ant-btn:disabled {
+  opacity: 0.6;
 }
 
 @media (max-width: 768px) {
