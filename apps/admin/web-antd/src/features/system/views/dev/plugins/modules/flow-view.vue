@@ -223,7 +223,7 @@ function switchLabel(row: PluginRow) {
   min-height: 200px;
   padding: 20px 22px;
   border: 1px solid hsl(var(--border));
-  border-radius: 12px;
+  border-radius: calc(var(--radius) + 2px);
   background: hsl(var(--card));
   transition:
     border-color 0.2s ease,
@@ -257,7 +257,7 @@ function switchLabel(row: PluginRow) {
   padding: 0;
   overflow: hidden;
   border: 1px solid hsl(var(--border));
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: hsl(var(--muted) / 0.45);
   cursor: pointer;
 }

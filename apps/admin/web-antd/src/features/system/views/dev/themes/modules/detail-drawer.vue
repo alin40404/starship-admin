@@ -51,6 +51,7 @@ const [DetailModal, modalApi] = useVbenModal({
   onOpenChange: (open: boolean) => {
     isOpen.value = open;
   },
+  overlayBlur: 6,
   showCancelButton: false,
   showConfirmButton: false,
 });
@@ -349,7 +350,7 @@ defineExpose({ close, closeIfOpen, open: show, refreshIfOpen });
   align-items: flex-start;
   padding: 16px;
   border: 1px solid hsl(var(--border));
-  border-radius: 12px;
+  border-radius: calc(var(--radius) + 2px);
   background: hsl(var(--muted) / 0.25);
 }
 
@@ -359,7 +360,7 @@ defineExpose({ close, closeIfOpen, open: show, refreshIfOpen });
   width: 240px;
   overflow: hidden;
   border: 1px solid hsl(var(--border));
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: hsl(var(--card));
   box-shadow: 0 4px 14px hsl(var(--foreground) / 0.06);
 }
@@ -433,7 +434,7 @@ defineExpose({ close, closeIfOpen, open: show, refreshIfOpen });
 .detail-card {
   overflow: hidden;
   border: 1px solid hsl(var(--border));
-  border-radius: 12px;
+  border-radius: calc(var(--radius) + 2px);
   background: hsl(var(--card));
 }
 
@@ -480,7 +481,7 @@ defineExpose({ close, closeIfOpen, open: show, refreshIfOpen });
 .manifest-collapse {
   overflow: hidden;
   border: 1px solid hsl(var(--border));
-  border-radius: 12px;
+  border-radius: calc(var(--radius) + 2px);
   background: hsl(var(--card));
 }
 

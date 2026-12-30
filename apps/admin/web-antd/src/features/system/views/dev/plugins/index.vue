@@ -153,6 +153,7 @@ function confirmAction(
   Modal.confirm({
     title,
     content,
+    maskStyle: { backdropFilter: 'blur(6px)' },
     zIndex: 2500,
     okText: $t('common.confirm'),
     cancelText: $t('common.cancel'),
@@ -367,7 +368,7 @@ watch(
   flex: 1;
   overflow: hidden;
   border: 1px solid hsl(var(--border));
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 
 .plugin-type-aside {

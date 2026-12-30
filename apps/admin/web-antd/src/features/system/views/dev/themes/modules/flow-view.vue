@@ -211,7 +211,7 @@ function canSwitch(row: ThemeRow) {
   flex-direction: column;
   overflow: hidden;
   border: 1px solid hsl(var(--border));
-  border-radius: 12px;
+  border-radius: calc(var(--radius) + 2px);
   background: hsl(var(--card));
   transition:
     border-color 0.2s ease,

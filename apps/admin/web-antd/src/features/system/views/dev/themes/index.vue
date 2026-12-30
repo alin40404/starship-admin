@@ -96,6 +96,7 @@ function confirmAction(
   Modal.confirm({
     title,
     content,
+    maskStyle: { backdropFilter: 'blur(6px)' },
     zIndex: 2500,
     okText: $t('common.confirm'),
     cancelText: $t('common.cancel'),
