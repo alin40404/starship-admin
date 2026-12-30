@@ -106,6 +106,7 @@ return [
     'payment_plugin_required' => '请安装并启用支付插件（如 PaymentWechat）',
     'i18n_required' => '请填写:lang内容',
     'i18n_max' => ':lang内容不能超过 :max 个字符',
+    'i18n_at_least_one' => '至少需要填写一种语言的内容',
     'language_version_conflict' => '语言配置已被他人修改，请刷新后重试',
     'language_default_cannot_unset' => '请先将其他语言设为默认语言',
     'language_default_cannot_disable' => '默认语言不允许停用',

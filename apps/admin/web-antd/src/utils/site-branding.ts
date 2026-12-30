@@ -1,4 +1,4 @@
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { VBEN_LOGO_URL } from '@vben/constants';
 import { useAppConfig } from '@vben/hooks';
 import { preferences, updatePreferences } from '@vben/preferences';
@@ -6,11 +6,15 @@ import { useTimezoneStore } from '@vben/stores';
 import { setCurrentTimezone } from '@vben/utils';
 import { getActivePinia } from 'pinia';
 
+import { resolveI18nText } from '#/composables/use-active-languages';
 import { overridesPreferences } from '#/preferences';
 
 export const SITE_DISPLAY_TIMEZONE_DEFAULT = 'Asia/Shanghai';
 
 export const siteSubtitle = ref('');
+
+let cachedBranding: null | SiteBranding = null;
+let localeWatchRegistered = false;
 
 export interface SiteBranding {
   beian: string;
@@ -18,7 +22,9 @@ export interface SiteBranding {
   favicon: string;
   logo: string;
   name: string;
+  name_i18n?: Record<string, string>;
   subtitle?: string;
+  subtitle_i18n?: Record<string, string>;
   timezone: string;
 }
 
@@ -72,7 +78,10 @@ export async function fetchSiteBranding(): Promise<SiteBranding | null> {
 
   try {
     const response = await fetch(`${apiURL}/system/site`, {
-      headers: { Accept: 'application/json' },
+      headers: {
+        Accept: 'application/json',
+        'Accept-Language': preferences.app.locale || 'zh-CN',
+      },
     });
     if (!response.ok) {
       return null;
@@ -109,6 +118,43 @@ function resolveDefaultBranding() {
   };
 }
 
+function applyLocalizedNameAndSubtitle(branding: SiteBranding | null) {
+  const { defaultName } = resolveDefaultBranding();
+  const name =
+    resolveI18nText(branding?.name_i18n, branding?.name?.trim() || '') ||
+    defaultName;
+  const subtitle = resolveI18nText(
+    branding?.subtitle_i18n,
+    branding?.subtitle?.trim() ?? '',
+  );
+
+  siteSubtitle.value = subtitle;
+
+  updatePreferences({
+    app: { name },
+    copyright: {
+      companyName: name,
+    },
+  });
+
+  applySiteBrandingToDocument(name);
+}
+
+function ensureLocaleWatcher() {
+  if (localeWatchRegistered) {
+    return;
+  }
+  localeWatchRegistered = true;
+  watch(
+    () => preferences.app.locale,
+    () => {
+      if (cachedBranding) {
+        applyLocalizedNameAndSubtitle(cachedBranding);
+      }
+    },
+  );
+}
+
 /**
  * 将基础配置中的 site.* 同步到 Vben preferences（侧栏、登录页、页脚备案、默认主页等）。
  */
@@ -121,9 +167,16 @@ export async function applySiteBranding(): Promise<void> {
   );
 
   const branding = await fetchSiteBranding();
+  cachedBranding = branding;
+  ensureLocaleWatcher();
 
-  const name = branding?.name?.trim() || defaultName;
-  const subtitle = branding?.subtitle?.trim() ?? '';
+  const name =
+    resolveI18nText(branding?.name_i18n, branding?.name?.trim() || '') ||
+    defaultName;
+  const subtitle = resolveI18nText(
+    branding?.subtitle_i18n,
+    branding?.subtitle?.trim() ?? '',
+  );
   const logo = branding?.logo?.trim() || defaultLogo;
   const beian = branding?.beian?.trim() ?? '';
   const homePath = normalizeHomePath(

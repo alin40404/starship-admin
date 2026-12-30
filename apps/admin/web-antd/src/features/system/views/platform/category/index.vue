@@ -13,6 +13,7 @@ import { $t } from '@vben/locales';
 import { Button, message, Modal } from 'ant-design-vue';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
+import { resolveI18nText } from '#/composables/use-active-languages';
 import {
   batchDeleteCategories,
   batchUpdateCategoryStatus,
@@ -147,7 +148,7 @@ async function onCategoryStatusToggle(
         : $t('system.shared.status.hidden');
     Modal.confirm({
       content: $t('platform.category.toggleStatusConfirm', [
-        row.name,
+        resolveI18nText(row.i18n?.name, row.display_name || row.name),
         label,
       ]),
       okText: $t('common.confirm'),

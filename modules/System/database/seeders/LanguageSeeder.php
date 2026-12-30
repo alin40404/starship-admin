@@ -13,8 +13,8 @@ class LanguageSeeder extends Seeder
         $languages = [
             ['code' => 'zh-CN', 'laravel_locale' => 'zh_CN', 'name' => '简体中文', 'native_name' => '简体中文', 'direction' => 'ltr', 'fallback_code' => null, 'is_default' => 1, 'is_required' => 1, 'sort' => 10, 'enabled' => 1, 'portal_enabled' => 1],
             ['code' => 'en-US', 'laravel_locale' => 'en', 'name' => '英文', 'native_name' => 'English', 'direction' => 'ltr', 'fallback_code' => 'zh-CN', 'is_default' => 0, 'is_required' => 1, 'sort' => 20, 'enabled' => 1, 'portal_enabled' => 1],
-            ['code' => 'zh-TW', 'laravel_locale' => 'zh_TW', 'name' => '繁体中文', 'native_name' => '繁體中文', 'direction' => 'ltr', 'fallback_code' => 'zh-CN', 'is_default' => 0, 'is_required' => 0, 'sort' => 30, 'enabled' => 1, 'portal_enabled' => 0],
-            // 以下 11 种为全球出海常用预置语言，默认停用，运营在后台一键开启即可生效
+            // 以下 12 种为全球出海常用预置语言，默认停用，运营在后台一键开启即可生效
+            ['code' => 'zh-TW', 'laravel_locale' => 'zh_TW', 'name' => '繁体中文', 'native_name' => '繁體中文', 'direction' => 'ltr', 'fallback_code' => 'zh-CN', 'is_default' => 0, 'is_required' => 0, 'sort' => 30, 'enabled' => 0, 'portal_enabled' => 0],
             ['code' => 'vi-VN', 'laravel_locale' => 'vi', 'name' => '越南语', 'native_name' => 'Tiếng Việt', 'direction' => 'ltr', 'fallback_code' => 'en-US', 'is_default' => 0, 'is_required' => 0, 'sort' => 40, 'enabled' => 0, 'portal_enabled' => 0],
             ['code' => 'th-TH', 'laravel_locale' => 'th', 'name' => '泰语', 'native_name' => 'ภาษาไทย', 'direction' => 'ltr', 'fallback_code' => 'en-US', 'is_default' => 0, 'is_required' => 0, 'sort' => 50, 'enabled' => 0, 'portal_enabled' => 0],
             ['code' => 'es-ES', 'laravel_locale' => 'es', 'name' => '西班牙语', 'native_name' => 'Español', 'direction' => 'ltr', 'fallback_code' => 'en-US', 'is_default' => 0, 'is_required' => 0, 'sort' => 60, 'enabled' => 0, 'portal_enabled' => 0],

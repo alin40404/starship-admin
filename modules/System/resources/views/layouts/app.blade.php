@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title', config('app.name', 'Starship'))</title>
+    <title>@yield('title', ($siteBranding['name'] ?? '') ?: config('app.name', 'Starship'))</title>
     <style>
         :root {
             --s-bg: #f5f7fb;

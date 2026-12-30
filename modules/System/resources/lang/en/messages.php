@@ -106,6 +106,7 @@ return [
     'payment_plugin_required' => 'Please install and enable a payment plugin (e.g. PaymentWechat)',
     'i18n_required' => 'Please enter content for :lang',
     'i18n_max' => ':lang content may not exceed :max characters',
+    'i18n_at_least_one' => 'Please provide at least one language translation.',
     'language_version_conflict' => 'This language configuration has been modified. Please refresh and try again.',
     'language_default_cannot_unset' => 'Please set another language as default first.',
     'language_default_cannot_disable' => 'The default language cannot be disabled.',

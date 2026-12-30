@@ -8,7 +8,7 @@
                 height="28"
                 alt=""
             >
-            <span>Starship</span>
+            <span>{{ ($siteBranding['name'] ?? '') ?: ($theme['title'] ?? 'Starship') }}</span>
         </a>
 
         <ul class="site-nav">

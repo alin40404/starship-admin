@@ -12,6 +12,7 @@ use Modules\System\App\Support\SettingStore;
 use Modules\System\App\Support\MailConfigRegistrar;
 use Modules\System\App\Support\SiteBrandingSync;
 use Modules\System\App\Support\SiteConfig;
+use Modules\System\App\Support\SystemI18n;
 use Modules\System\App\Services\AdminLoginSmsService;
 use Modules\System\App\Support\StorageConfigRegistrar;
 
@@ -21,9 +22,11 @@ class ConfigController extends Controller
      * 站点品牌公开快照（对应 GET system/site）。
      * 供前端 applySiteBranding：侧栏/登录页名称与 Logo、备案、默认首页、展示时区。
      */
-    public function site(): JsonResponse
+    public function site(Request $request): JsonResponse
     {
-        return ApiResponse::success(SiteConfig::branding());
+        $preferred = SystemI18n::preferredLocale($request) ?? app()->getLocale();
+
+        return ApiResponse::success(SiteConfig::branding($preferred));
     }
 
     /**
@@ -73,13 +76,17 @@ class ConfigController extends Controller
         ]);
 
         $keys = collect($data['items'])->pluck('key')->all();
-        $previousValues = Setting::query()
+        $existingSettings = Setting::query()
             ->whereIn('key', $keys)
-            ->pluck('value', 'key')
-            ->all();
+            ->get(['key', 'value', 'type'])
+            ->keyBy('key');
+        $previousValues = $existingSettings->pluck('value', 'key')->all();
 
         foreach ($data['items'] as $item) {
             $key = $item['key'];
+            $existingSetting = $existingSettings->get($key);
+            $effectiveType = (string) ($item['type'] ?? $existingSetting?->type ?? 'string');
+
             $payload = collect($item)
                 ->except('key')
                 ->map(function ($value, $field) {
@@ -92,6 +99,10 @@ class ConfigController extends Controller
                 })
                 ->filter(fn ($value) => $value !== null)
                 ->all();
+
+            if ($effectiveType === 'i18n' && array_key_exists('value', $payload)) {
+                $payload['value'] = $this->normalizeI18nConfigValue($payload['value'], $key);
+            }
 
             Setting::query()->updateOrCreate(
                 ['key' => $key],
@@ -187,5 +198,37 @@ class ConfigController extends Controller
         }
 
         return ApiResponse::success(null, __('system::messages.mail_test_sent'));
+    }
+
+    /**
+     * 规范化 type=i18n 配置项值：兼容数组、JSON 字符串与旧纯字符串输入。
+     */
+    private function normalizeI18nConfigValue(mixed $rawValue, string $key): string
+    {
+        $map = null;
+
+        if (is_array($rawValue)) {
+            $map = $rawValue;
+        } elseif (is_string($rawValue)) {
+            $trimmed = trim($rawValue);
+            if ($trimmed === '') {
+                return '';
+            }
+            if (str_starts_with($trimmed, '{')) {
+                $decoded = json_decode($trimmed, true);
+                if (is_array($decoded) && json_last_error() === JSON_ERROR_NONE) {
+                    $map = $decoded;
+                }
+            }
+            if ($map === null) {
+                $map = [SystemI18n::defaultCode(false) => $trimmed];
+            }
+        } else {
+            return '';
+        }
+
+        $clean = SystemI18n::normalizeAndValidate($map, "items.{$key}", 255, false);
+
+        return $clean === [] ? '' : (string) json_encode($clean, JSON_UNESCAPED_UNICODE);
     }
 }

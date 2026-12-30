@@ -26,6 +26,11 @@ import {
 import { fetchDictOptions } from '#/features/system/api/dict';
 import { uploadAttachment } from '#/features/system/api/attachment';
 import { PictureUploadField } from '#/components/picture-upload-field';
+import I18nInput from '#/components/i18n-input/index.vue';
+import {
+  ensureActiveLanguages,
+  useActiveLanguages,
+} from '#/composables/use-active-languages';
 import { useUserStore } from '@vben/stores';
 import { preferences } from '@vben/preferences';
 import type { UploadFile } from 'ant-design-vue/es/upload';
@@ -68,6 +73,7 @@ const { height: scrollWrapHeight } = useElementSize(scrollWrapRef);
 
 const loading = ref(false);
 const saving = ref(false);
+const { activeLanguages } = useActiveLanguages();
 const rows = ref<ConfigRow[]>([]);
 const draftValues = ref<Record<string, string>>({});
 const pictureFileLists = ref<Record<string, UploadFile[]>>({});
@@ -126,9 +132,51 @@ async function loadSiteTimezoneOptions() {
   );
 }
 
+function defaultLanguageCode() {
+  return (
+    activeLanguages.value.find((lang) => lang.is_default === 1)?.code || 'zh-CN'
+  );
+}
+
+function getI18nDraft(key: string): Record<string, string> {
+  const raw = (draftValues.value[key] ?? '').trim();
+  if (!raw) {
+    return {};
+  }
+  if (raw.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const clean: Record<string, string> = {};
+        for (const [k, v] of Object.entries(parsed)) {
+          if (typeof v === 'string') {
+            clean[k] = v;
+          }
+        }
+        return clean;
+      }
+    } catch {
+      // 解析失败按旧纯字符串处理
+    }
+  }
+  return { [defaultLanguageCode()]: raw };
+}
+
+function setI18nDraft(key: string, next: Record<string, string>) {
+  const clean: Record<string, string> = {};
+  for (const [k, v] of Object.entries(next || {})) {
+    if (typeof v === 'string' && v.trim() !== '') {
+      clean[k] = v;
+    }
+  }
+  draftValues.value[key] =
+    Object.keys(clean).length > 0 ? JSON.stringify(clean) : '';
+}
+
 async function loadConfigs() {
   loading.value = true;
   try {
+    void ensureActiveLanguages();
     if (props.groupName === 'basic') {
       const [result, menuTree] = await Promise.all([
         fetchConfigs(props.groupName),
@@ -414,6 +462,18 @@ defineExpose({
                 :value="draftValues[row.key]"
                 @update:value="(val) => (draftValues[row.key] = val)"
               />
+              <div
+                v-else-if="row.type === 'i18n'"
+                :class="fieldControlClass"
+              >
+                <I18nInput
+                  :disabled="!props.canManage"
+                  :maxlength="120"
+                  :model-value="getI18nDraft(row.key)"
+                  :show-required="false"
+                  @update:model-value="(val) => setI18nDraft(row.key, val)"
+                />
+              </div>
               <Input
                 v-else
                 :disabled="!props.canManage"

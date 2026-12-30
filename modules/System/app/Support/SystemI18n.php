@@ -311,6 +311,7 @@ final class SystemI18n
         ?array $input,
         string $field = 'i18n',
         int $maxLen = 100,
+        bool $enforceRequired = true,
     ): array {
         $active = self::activeLanguages();
         if ($active->isEmpty()) {
@@ -338,7 +339,7 @@ final class SystemI18n
             $raw = $source[$code] ?? '';
             $value = is_scalar($raw) ? trim((string) $raw) : '';
 
-            if ((int) ($lang['is_required'] ?? 0) === 1 && $value === '') {
+            if ($enforceRequired && (int) ($lang['is_required'] ?? 0) === 1 && $value === '') {
                 $errors["{$field}.{$code}"] = [
                     __('system::messages.i18n_required', ['lang' => $label]),
                 ];

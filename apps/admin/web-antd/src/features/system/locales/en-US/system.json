@@ -130,6 +130,8 @@
         "portalRequiresEnabled": "Please enable this language before exposing it to the portal.",
         "batchStatusConfirm": "Set {0} selected language(s) to [{1}]?",
         "i18nPlaceholder": "Enter {0} content",
-        "i18nEmptyLanguages": "No enabled languages. Enable one under Platform → Languages."
+        "i18nEmptyLanguages": "No enabled languages. Enable one under Platform → Languages.",
+        "i18nRequiredError": "Please fill required language(s): {0}",
+        "i18nAtLeastOne": "Please fill at least one language"
     }
 }

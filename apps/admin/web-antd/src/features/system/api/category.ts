@@ -1,8 +1,16 @@
 import { requestClient } from '#/api/request';
+import { resolveI18nText } from '#/composables/use-active-languages';
 
 export type CategoryStatus = 'hidden' | 'normal';
 
+export interface CategoryI18nMap {
+  description?: Record<string, string>;
+  keywords?: Record<string, string>;
+  name?: Record<string, string>;
+}
+
 export interface CategoryTypeOption {
+  i18n?: Record<string, string> | null;
   label: string;
   sort: number;
   value: string;
@@ -14,10 +22,14 @@ export interface CategoryTreeNode {
   type: string;
   type_label?: string;
   name: string;
+  display_name?: string;
   slug: string;
   image: string | null;
   keywords: string | null;
+  display_keywords?: string;
   description: string | null;
+  display_description?: string;
+  i18n?: CategoryI18nMap | null;
   sort: number;
   status: CategoryStatus;
   created_at?: string;
@@ -33,11 +45,12 @@ export interface CategoryTreeQuery {
 export interface CategorySavePayload {
   parent_id?: number;
   type: string;
-  name: string;
+  name?: string;
   slug: string;
   image?: string | null;
   keywords?: string | null;
   description?: string | null;
+  i18n?: CategoryI18nMap;
   sort?: number;
   status?: CategoryStatus;
 }
@@ -115,7 +128,7 @@ export function mapCategoryForTreeSelect(
   nodes: CategoryTreeNode[],
 ): Array<{ label: string; value: number; children?: ReturnType<typeof mapCategoryForTreeSelect> }> {
   return nodes.map((node) => ({
-    label: node.name,
+    label: resolveI18nText(node.i18n?.name, node.display_name || node.name),
     value: node.id,
     children: node.children?.length
       ? mapCategoryForTreeSelect(node.children)

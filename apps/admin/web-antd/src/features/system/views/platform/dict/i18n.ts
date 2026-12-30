@@ -1,5 +1,10 @@
 import { $te } from '@vben/locales';
+import { preferences } from '@vben/preferences';
 
+import {
+  resolveI18nText,
+  useActiveLanguages,
+} from '#/composables/use-active-languages';
 import { $t } from '#/locales';
 
 export const DICT_TYPE_CODE = {
@@ -17,23 +22,72 @@ export function dictTypeLocaleKey(typeCode: string): string {
   return `dict.types.${typeCode}.name`;
 }
 
+function resolveExactOrFallbackDynamic(
+  i18n: Record<string, string> | null | undefined,
+): string {
+  if (!i18n || typeof i18n !== 'object') {
+    return '';
+  }
+  const currentLocale = String(preferences.app.locale || 'zh-CN');
+  const { activeLanguages } = useActiveLanguages();
+  const currentItem = activeLanguages.value.find(
+    (item) => item.code === currentLocale,
+  );
+  const candidates = [currentLocale, currentItem?.fallback_code || ''].filter(
+    Boolean,
+  );
+
+  for (const code of candidates) {
+    const val = i18n[code];
+    if (typeof val === 'string' && val.trim() !== '') {
+      return val.trim();
+    }
+  }
+  return '';
+}
+
 export function dictItemLabel(
   typeCode: string,
-  item: { label: string; value: string },
+  item: {
+    i18n?: Record<string, string> | null;
+    label: string;
+    value: string;
+  },
 ): string {
+  const dynamicExact = resolveExactOrFallbackDynamic(item.i18n);
+  if (dynamicExact) {
+    return dynamicExact;
+  }
   const localeKey = dictItemLocaleKey(typeCode, item.value);
-  return $te(localeKey) ? $t(localeKey) : item.label;
+  if ($te(localeKey)) {
+    return $t(localeKey);
+  }
+  return resolveI18nText(item.i18n ?? undefined, item.label);
 }
 
-export function dictTypeName(type: { code: string; name: string }): string {
+export function dictTypeName(type: {
+  code: string;
+  i18n?: Record<string, string> | null;
+  name: string;
+}): string {
+  const dynamicExact = resolveExactOrFallbackDynamic(type.i18n);
+  if (dynamicExact) {
+    return dynamicExact;
+  }
   const localeKey = dictTypeLocaleKey(type.code);
-  return $te(localeKey) ? $t(localeKey) : type.name;
+  if ($te(localeKey)) {
+    return $t(localeKey);
+  }
+  return resolveI18nText(type.i18n ?? undefined, type.name);
 }
 
-export function mapDictItemOptions<T extends { label: string; value: string }>(
-  typeCode: string,
-  items: T[],
-): T[] {
+export function mapDictItemOptions<
+  T extends {
+    i18n?: Record<string, string> | null;
+    label: string;
+    value: string;
+  },
+>(typeCode: string, items: T[]): T[] {
   return items.map((item) => ({
     ...item,
     label: dictItemLabel(typeCode, item),
@@ -46,7 +100,11 @@ function resolveTypeCode(typeCode: string | (() => string)): string {
 
 export function resolveDictItemLabel(
   typeCode: string | (() => string),
-  item: { label: string; value: string },
+  item: {
+    i18n?: Record<string, string> | null;
+    label: string;
+    value: string;
+  },
 ): string {
   return dictItemLabel(resolveTypeCode(typeCode), item);
 }

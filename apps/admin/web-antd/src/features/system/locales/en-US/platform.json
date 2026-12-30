@@ -138,7 +138,8 @@
       "string": "String",
       "number": "Number",
       "bool": "Boolean",
-      "json": "JSON"
+      "json": "JSON",
+      "i18n": "Multi-language"
     },
     "param": {
       "entity": "Parameter",

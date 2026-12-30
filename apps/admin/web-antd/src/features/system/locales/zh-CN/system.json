@@ -130,6 +130,8 @@
         "portalRequiresEnabled": "请先启用该语言，再开放前台可见",
         "batchStatusConfirm": "确定将选中的 {0} 种语言设为【{1}】吗？",
         "i18nPlaceholder": "请输入{0}内容",
-        "i18nEmptyLanguages": "暂无已启用语言，请先在「平台设置 → 语言管理」中启用。"
+        "i18nEmptyLanguages": "暂无已启用语言，请先在「平台设置 → 语言管理」中启用。",
+        "i18nRequiredError": "请填写必填语言：{0}",
+        "i18nAtLeastOne": "请至少填写一种语言"
     }
 }

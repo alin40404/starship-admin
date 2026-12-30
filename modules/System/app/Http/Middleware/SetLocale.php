@@ -6,8 +6,10 @@ use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\View;
+use Modules\System\App\Support\SiteConfig;
 use Modules\System\App\Support\SystemI18n;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 final class SetLocale
 {
@@ -22,11 +24,19 @@ final class SetLocale
 
         App::setLocale($laravelLocale);
 
-        // 将当前语言（含 direction）与前台可见语言列表共享给全部 Blade 视图
+        // 将当前语言（含 direction）、前台可见语言列表及站点多语言品牌信息共享给全部 Blade 视图
         if (! $isAdminApi) {
+            $siteBranding = [];
+            try {
+                $siteBranding = SiteConfig::branding((string) ($current['code'] ?? ''));
+            } catch (Throwable) {
+                // 安装前或未建表时安全忽略
+            }
+
             View::share([
                 'currentLanguage' => $current,
                 'portalLanguages' => SystemI18n::portalLanguages()->values()->all(),
+                'siteBranding' => $siteBranding,
             ]);
         }
 

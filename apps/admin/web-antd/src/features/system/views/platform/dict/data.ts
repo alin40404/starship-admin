@@ -8,6 +8,7 @@ import type { OnActionClickFn } from '#/adapter/vxe-table';
 
 import type { DictItemRow, DictTypeRow } from '#/features/system/api/dict';
 import { formatDateTime } from '@vben/utils';
+import { z } from '#/adapter/form';
 import { TABLE_CELL_EMPTY } from '#/constants/table';
 import { DICT_PERMISSIONS } from '#/features/system/constants/dict-permissions';
 import { $t } from '#/locales';
@@ -182,10 +183,22 @@ export function buildDictTypeFormSchema(isEdit = false): VbenFormSchema[] {
   return [
     {
       component: 'Input',
-      componentProps: { class: 'w-full' },
-      fieldName: 'name',
+      defaultValue: {},
+      fieldName: 'i18n',
+      formItemClass: 'col-span-full',
       label: $t('platform.dict.name'),
-      rules: 'required',
+      modelPropName: 'modelValue',
+      rules: z.record(z.string(), z.string()).superRefine((val, ctx) => {
+        const hasAny = Object.values(val || {}).some(
+          (item) => typeof item === 'string' && item.trim() !== '',
+        );
+        if (!hasAny) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: $t('system.language.i18nAtLeastOne'),
+          });
+        }
+      }),
     },
     {
       component: 'Input',
@@ -204,7 +217,6 @@ export function buildDictTypeFormSchema(isEdit = false): VbenFormSchema[] {
       },
       defaultValue: 1,
       fieldName: 'status',
-      formItemClass: 'col-span-full w-full',
       label: $t('platform.dict.status'),
     },
     {
@@ -313,10 +325,22 @@ export function buildDictItemFormSchema(isEdit = false): VbenFormSchema[] {
   return [
     {
       component: 'Input',
-      componentProps: { class: 'w-full' },
-      fieldName: 'label',
+      defaultValue: {},
+      fieldName: 'i18n',
+      formItemClass: 'col-span-full',
       label: $t('platform.dict.label'),
-      rules: 'required',
+      modelPropName: 'modelValue',
+      rules: z.record(z.string(), z.string()).superRefine((val, ctx) => {
+        const hasAny = Object.values(val || {}).some(
+          (item) => typeof item === 'string' && item.trim() !== '',
+        );
+        if (!hasAny) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: $t('system.language.i18nAtLeastOne'),
+          });
+        }
+      }),
     },
     {
       component: 'Input',

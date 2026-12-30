@@ -32,13 +32,25 @@ final class SiteConfig
     }
 
     /**
-     * @return array{name: string, subtitle: string, logo: string, favicon: string, beian: string, defaultHomePath: string, timezone: string}
+     * @return array{
+     *     name: string,
+     *     name_i18n: array<string, string>,
+     *     subtitle: string,
+     *     subtitle_i18n: array<string, string>,
+     *     logo: string,
+     *     favicon: string,
+     *     beian: string,
+     *     defaultHomePath: string,
+     *     timezone: string
+     * }
      */
-    public static function branding(): array
+    public static function branding(?string $preferred = null): array
     {
         return [
-            'name' => trim((string) SettingStore::get(self::KEY_NAME, '')),
-            'subtitle' => trim((string) SettingStore::get(self::KEY_SUBTITLE, '')),
+            'name' => trim(SettingStore::getLocalized(self::KEY_NAME, '', $preferred)),
+            'name_i18n' => SettingStore::getI18nMap(self::KEY_NAME),
+            'subtitle' => trim(SettingStore::getLocalized(self::KEY_SUBTITLE, '', $preferred)),
+            'subtitle_i18n' => SettingStore::getI18nMap(self::KEY_SUBTITLE),
             'logo' => trim((string) SettingStore::get(self::KEY_LOGO, '')),
             'favicon' => trim((string) (SettingStore::get(self::KEY_FAVICON, '') ?: SiteFaviconGenerator::DEFAULT_PUBLIC_PATH)),
             'beian' => trim((string) SettingStore::get(self::KEY_BEIAN, '')),

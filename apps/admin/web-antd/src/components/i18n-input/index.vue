@@ -13,6 +13,7 @@ const props = withDefaults(
     modelValue?: Record<string, string>;
     placeholder?: string;
     rows?: number;
+    showRequired?: boolean;
     type?: 'input' | 'textarea';
   }>(),
   {
@@ -21,6 +22,7 @@ const props = withDefaults(
     modelValue: () => ({}),
     placeholder: '',
     rows: 3,
+    showRequired: true,
     type: 'input',
   },
 );
@@ -130,7 +132,7 @@ const resolvedPlaceholder = computed(() => {
           "
         ></span>
         <span>{{ lang.native_name || lang.name || lang.code }}</span>
-        <span v-if="lang.is_required === 1" class="text-destructive">*</span>
+        <span v-if="props.showRequired && lang.is_required === 1" class="text-destructive">*</span>
       </button>
     </div>
     <div v-else class="py-2 text-xs text-muted-foreground">

@@ -5,6 +5,11 @@ import type {
 } from '#/adapter/vxe-table';
 
 import type { CategoryTreeNode, CategoryTypeOption } from '#/features/system/api/category';
+import { z } from '#/adapter/form';
+import {
+  getMissingRequiredLanguages,
+  resolveI18nText,
+} from '#/composables/use-active-languages';
 import {
   fetchCategoryOptionsTree,
   mapCategoryForTreeSelect,
@@ -102,13 +107,22 @@ export function buildFormSchema(params: {
     },
     {
       component: 'Input',
-      componentProps: {
-        class: 'w-full',
-        placeholder: $t('platform.category.namePlaceholder'),
-      },
-      fieldName: 'name',
+      defaultValue: {},
+      fieldName: 'name_i18n',
+      formItemClass: 'col-span-full',
       label: $t('platform.category.name'),
-      rules: 'required',
+      modelPropName: 'modelValue',
+      rules: z.record(z.string(), z.string()).superRefine((val, ctx) => {
+        const missing = getMissingRequiredLanguages(val);
+        if (missing.length > 0) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: $t('system.language.i18nRequiredError', [
+              missing.join(' / '),
+            ]),
+          });
+        }
+      }),
     },
     {
       component: 'Input',
@@ -121,17 +135,19 @@ export function buildFormSchema(params: {
       rules: 'required',
     },
     {
-      component: 'Input',
-      componentProps: { class: 'w-full' },
-      fieldName: 'keywords',
-      label: $t('platform.category.keywords'),
-    },
-    {
       component: 'InputNumber',
       componentProps: { class: 'w-full', min: 0 },
       defaultValue: 0,
       fieldName: 'sort',
       label: $t('platform.category.sort'),
+    },
+    {
+      component: 'Input',
+      defaultValue: {},
+      fieldName: 'keywords_i18n',
+      formItemClass: 'col-span-full',
+      label: $t('platform.category.keywords'),
+      modelPropName: 'modelValue',
     },
     {
       component: 'PictureUploadField',
@@ -161,11 +177,12 @@ export function buildFormSchema(params: {
       label: $t('platform.category.status'),
     },
     {
-      component: 'Textarea',
-      componentProps: { rows: 2 },
-      fieldName: 'description',
+      component: 'Input',
+      defaultValue: {},
+      fieldName: 'description_i18n',
       formItemClass: 'col-span-full items-start',
       label: $t('platform.category.description'),
+      modelPropName: 'modelValue',
     },
   ];
 }
@@ -213,6 +230,8 @@ export function useColumns(
     {
       align: 'left',
       field: 'name',
+      formatter: ({ row }: { row: CategoryTreeNode }) =>
+        resolveI18nText(row.i18n?.name, row.display_name || row.name),
       minWidth: 180,
       title: $t('platform.category.name'),
       treeNode: true,

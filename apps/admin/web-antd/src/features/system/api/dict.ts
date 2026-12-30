@@ -5,6 +5,7 @@ import { requestClient } from '#/api/request';
 export interface DictTypeRow {
   id: number;
   name: string;
+  i18n?: Record<string, string> | null;
   code: string;
   status: number;
   remark: string | null;
@@ -17,6 +18,7 @@ export interface DictItemRow {
   id: number;
   dict_type_id: number;
   label: string;
+  i18n?: Record<string, string> | null;
   value: string;
   color: string | null;
   sort: number;
@@ -38,7 +40,8 @@ export interface DictTypePageQuery {
 }
 
 export interface DictTypeSavePayload {
-  name: string;
+  name?: string;
+  i18n?: Record<string, string>;
   code: string;
   status?: number;
   remark?: string;
@@ -52,7 +55,8 @@ export interface DictItemPageQuery {
 
 export interface DictItemSavePayload {
   dict_type_id: number;
-  label: string;
+  label?: string;
+  i18n?: Record<string, string>;
   value: string;
   color?: string;
   sort?: number;
@@ -61,6 +65,7 @@ export interface DictItemSavePayload {
 }
 
 export interface DictOption {
+  i18n?: Record<string, string> | null;
   label: string;
   sort: number;
   value: string;
