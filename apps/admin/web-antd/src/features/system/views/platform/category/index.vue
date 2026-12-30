@@ -88,6 +88,7 @@ const categoryCache = new Map<
 let activeAbortController: AbortController | null = null;
 let activeQuerySeq = 0;
 let pendingTypeRaf: null | number = null;
+let pendingTypeTimer: null | number = null;
 let lastTypeColumnVisible = true;
 let lastRenderedTree: CategoryTreeNode[] = [];
 
@@ -116,10 +117,24 @@ function cancelPendingCategoryQuery() {
     cancelAnimationFrame(pendingTypeRaf);
     pendingTypeRaf = null;
   }
+  if (pendingTypeTimer !== null) {
+    window.clearTimeout(pendingTypeTimer);
+    pendingTypeTimer = null;
+  }
   if (activeAbortController) {
     activeAbortController.abort();
     activeAbortController = null;
   }
+}
+
+function scheduleAfterPaint(task: () => void) {
+  pendingTypeRaf = requestAnimationFrame(() => {
+    pendingTypeRaf = null;
+    pendingTypeTimer = window.setTimeout(() => {
+      pendingTypeTimer = null;
+      task();
+    }, 0);
+  });
 }
 
 function syncTypeColumnVisibility() {
@@ -193,8 +208,21 @@ function onTypeChange(value: string) {
     clearSelection();
   }
   cancelPendingCategoryQuery();
-  pendingTypeRaf = requestAnimationFrame(() => {
-    pendingTypeRaf = null;
+  scheduleAfterPaint(() => {
+    const formValues = gridApi?.formApi?.form?.values as
+      | Record<string, any>
+      | undefined;
+    const cached = !formValues?.search
+      ? readCategoryCache(getCategoryCacheKey(activeType.value))
+      : null;
+
+    if (cached) {
+      syncTypeColumnVisibility();
+      void gridApi.query();
+      return;
+    }
+    void gridApi.grid?.loadData?.([]);
+    syncTypeColumnVisibility();
     void gridApi.query();
   });
 }
@@ -629,9 +657,9 @@ const [Grid, gridApi] = useVbenVxeGrid<CategoryTreeNode>({
   line-height: 1.25;
   color: hsl(var(--muted-foreground));
   transition:
-    background-color 0.2s,
-    border-color 0.2s,
-    color 0.2s;
+    background-color 0.1s,
+    border-color 0.1s,
+    color 0.1s;
   white-space: nowrap;
   cursor: pointer;
 }

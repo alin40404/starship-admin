@@ -73,6 +73,7 @@ const selectedRows = ref<AttachmentRow[]>([]);
 const flowRows = ref<AttachmentRow[]>([]);
 const flowTotal = ref(0);
 const flowPage = ref(1);
+const flowLoading = ref(false);
 const flowLoadingMore = ref(false);
 const attachmentFlowPageSize = ref(getAdminAttachmentFlowPageSizeSync());
 const viewMode = ref<AttachmentViewMode>(
@@ -98,9 +99,11 @@ async function syncFlowTeleportTarget() {
     flowTeleportTarget.value = null;
     return;
   }
+  if (flowTeleportTarget.value?.isConnected) {
+    return;
+  }
   await nextTick();
-  await nextTick();
-  if (!isFlowMode.value || !layoutRef.value) {
+  if (!layoutRef.value) {
     flowTeleportTarget.value = null;
     return;
   }
@@ -111,18 +114,16 @@ async function syncFlowTeleportTarget() {
 
 watch(viewMode, (mode) => {
   localStorage.setItem(ATTACHMENT_VIEW_MODE_KEY, mode);
-  clearSelection();
-  syncFlowTeleportTarget();
+  if (isMobile.value && selectedRows.value.length > 0) {
+    clearSelection();
+  }
+  if (!isMobile.value) {
+    void syncFlowTeleportTarget();
+  }
 });
 
 watch(isMobile, () => {
-  syncFlowTeleportTarget();
-});
-
-watch(flowRows, () => {
-  if (isFlowMode.value) {
-    syncFlowTeleportTarget();
-  }
+  void syncFlowTeleportTarget();
 });
 
 const uploadFormRef = ref<UploadFormExpose>();
@@ -193,11 +194,12 @@ const attachmentCache = new Map<
 let activeAbortController: AbortController | null = null;
 let activeQuerySeq = 0;
 let pendingCategoryRaf: null | number = null;
+let pendingTabTimer: null | number = null;
 let lastCategoryColumnVisible = true;
 let lastRenderedResult: LaravelPaginate<AttachmentRow> | null = null;
 
 function getAttachmentCacheKey(category: string, pageSize: number) {
-  return `${preferences.app.locale}::${viewMode.value}::${pageSize}::${category}`;
+  return `${preferences.app.locale}::${pageSize}::${category}`;
 }
 
 function isAttachmentCacheable(
@@ -238,10 +240,24 @@ function cancelPendingAttachmentQuery() {
     cancelAnimationFrame(pendingCategoryRaf);
     pendingCategoryRaf = null;
   }
+  if (pendingTabTimer !== null) {
+    window.clearTimeout(pendingTabTimer);
+    pendingTabTimer = null;
+  }
   if (activeAbortController) {
     activeAbortController.abort();
     activeAbortController = null;
   }
+}
+
+function scheduleAfterPaint(task: () => void) {
+  pendingCategoryRaf = requestAnimationFrame(() => {
+    pendingCategoryRaf = null;
+    pendingTabTimer = window.setTimeout(() => {
+      pendingTabTimer = null;
+      task();
+    }, 0);
+  });
 }
 
 function syncCategoryColumnVisibility() {
@@ -287,10 +303,61 @@ function setViewMode(mode: AttachmentViewMode) {
   if (viewMode.value === mode) {
     return;
   }
-  viewMode.value = mode;
-  if (!isMobile.value) {
-    onRefresh();
+  if (selectedRows.value.length > 0) {
+    clearSelection();
   }
+  cancelPendingAttachmentQuery();
+  viewMode.value = mode;
+  if (isMobile.value) {
+    return;
+  }
+
+  const sort = gridApi?.grid?.getProxyInfo?.()?.sort;
+  const formValues = gridApi?.formApi?.form?.values as
+    | Record<string, any>
+    | undefined;
+  const cached = isAttachmentCacheable(1, sort, formValues)
+    ? readAttachmentCache(
+        getAttachmentCacheKey(activeCategory.value, getGridPageSize()),
+      )
+    : null;
+
+  if (mode === 'flow') {
+    void syncFlowTeleportTarget();
+    if (cached) {
+      flowRows.value = cached.data ?? [];
+      flowPage.value = 1;
+      flowTotal.value = cached.total;
+      flowLoading.value = false;
+      lastRenderedResult = cached;
+      return;
+    }
+    flowRows.value = [];
+    flowPage.value = 1;
+    flowTotal.value = 0;
+    flowLoading.value = true;
+    scheduleAfterPaint(() => {
+      if (isMobile.value || viewMode.value !== 'flow') {
+        return;
+      }
+      void gridApi.query();
+    });
+    return;
+  }
+
+  scheduleAfterPaint(() => {
+    if (isMobile.value || viewMode.value !== 'list') {
+      return;
+    }
+    if (cached) {
+      syncCategoryColumnVisibility();
+      void gridApi.query();
+      return;
+    }
+    void gridApi.grid?.loadData?.([]);
+    syncCategoryColumnVisibility();
+    void gridApi.query();
+  });
 }
 
 function clearSelection() {
@@ -327,23 +394,45 @@ function onCategoryChange(value: string) {
     clearSelection();
   }
   cancelPendingAttachmentQuery();
-  pendingCategoryRaf = requestAnimationFrame(() => {
-    pendingCategoryRaf = null;
+  scheduleAfterPaint(() => {
     if (isMobile.value) {
       return;
     }
+    const pageSize = getGridPageSize();
+    const sort = gridApi?.grid?.getProxyInfo?.()?.sort;
+    const formValues = gridApi?.formApi?.form?.values as
+      | Record<string, any>
+      | undefined;
+    const cached = isAttachmentCacheable(1, sort, formValues)
+      ? readAttachmentCache(
+          getAttachmentCacheKey(activeCategory.value, pageSize),
+        )
+      : null;
+
     if (isFlowMode.value) {
-      const cached = readAttachmentCache(
-        getAttachmentCacheKey(activeCategory.value, getGridPageSize()),
-      );
       if (cached) {
         flowRows.value = cached.data ?? [];
         flowPage.value = 1;
         flowTotal.value = cached.total;
+        flowLoading.value = false;
         lastRenderedResult = cached;
         return;
       }
+      flowRows.value = [];
+      flowPage.value = 1;
+      flowTotal.value = 0;
+      flowLoading.value = true;
+      void gridApi.query();
+      return;
     }
+
+    if (cached) {
+      syncCategoryColumnVisibility();
+      void gridApi.query();
+      return;
+    }
+    void gridApi.grid?.loadData?.([]);
+    syncCategoryColumnVisibility();
     void gridApi.query();
   });
 }
@@ -480,6 +569,9 @@ const [Grid, gridApi] = useVbenVxeGrid<AttachmentRow>({
           const controller = new AbortController();
           activeAbortController = controller;
           const seq = ++activeQuerySeq;
+          if (isFlowMode.value) {
+            flowLoading.value = true;
+          }
 
           try {
             const result = await fetchAttachmentPage(
@@ -519,6 +611,9 @@ const [Grid, gridApi] = useVbenVxeGrid<AttachmentRow>({
           } finally {
             if (activeAbortController === controller) {
               activeAbortController = null;
+            }
+            if (seq === activeQuerySeq) {
+              flowLoading.value = false;
             }
           }
         },
@@ -686,6 +781,7 @@ const [Grid, gridApi] = useVbenVxeGrid<AttachmentRow>({
               class="attachment-flow-panel"
               :can-delete="attachmentAccess.can(ATTACHMENT_PERMISSIONS.DELETE)"
               :has-more="flowHasMore"
+              :loading="flowLoading"
               :loading-more="flowLoadingMore"
               :rows="flowRows"
               :total="flowTotal"
@@ -892,9 +988,9 @@ const [Grid, gridApi] = useVbenVxeGrid<AttachmentRow>({
   line-height: 1.25;
   color: hsl(var(--muted-foreground));
   transition:
-    background-color 0.2s,
-    border-color 0.2s,
-    color 0.2s;
+    background-color 0.1s,
+    border-color 0.1s,
+    color 0.1s;
   white-space: nowrap;
   cursor: pointer;
 }
