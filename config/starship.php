@@ -86,7 +86,7 @@ return [
 
     'protected_themes' => array_values(array_filter(array_map(
         'trim',
-        explode(',', (string) env('STARSHIP_PROTECTED_THEMES', 'default')),
+        explode(',', (string) env('STARSHIP_PROTECTED_THEMES', '')),
     ))),
 
     /*

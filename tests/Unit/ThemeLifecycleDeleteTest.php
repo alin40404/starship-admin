@@ -59,8 +59,16 @@ class ThemeLifecycleDeleteTest extends TestCase
     }
 
     #[Test]
+    public function default_theme_is_not_protected_by_default(): void
+    {
+        $this->assertSame([], config('starship.protected_themes'));
+    }
+
+    #[Test]
     public function delete_refuses_protected_default(): void
     {
+        config()->set('starship.protected_themes', ['default']);
+
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('受保护主题不可删除');
 
