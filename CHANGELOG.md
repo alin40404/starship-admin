@@ -2,6 +2,17 @@
 
 本文件记录 `starship-admin/core` 的对外可见变更。版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)；**以 git tag 为准**（`composer.json` 不写死 `version`）。
 
+## [1.3.0] — 2026-12-30
+
+### Added
+
+- `PluginLifecycle::delete(string $slug)` 支持物理删除未安装插件（清理 `plugins/{slug}` 目录、`public/plugins/{slug}` 软链与配置/库记录）
+- 新增 `starship.protected_plugins`（环境变量 `STARSHIP_PROTECTED_PLUGINS`）受保护插件配置及对应单元测试
+
+### Changed
+
+- `starship.protected_themes` 默认值由 `'default'` 调整为空，不再默认锁定 `default` 主题不可删除
+
 ## [1.2.9] — 2026-12-24
 
 ### Added
