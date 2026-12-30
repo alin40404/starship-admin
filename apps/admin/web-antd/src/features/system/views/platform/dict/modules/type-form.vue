@@ -183,7 +183,6 @@ defineExpose({ open });
         <I18nInput
           :model-value="(slotProps.modelValue as Record<string, string>) || {}"
           :maxlength="100"
-          :show-required="false"
           @update:model-value="(val) => formApi.setFieldValue('i18n', val)"
         />
       </template>
@@ -195,7 +194,6 @@ defineExpose({ open });
         <I18nInput
           :model-value="(slotProps.modelValue as Record<string, string>) || {}"
           :maxlength="100"
-          :show-required="false"
           @update:model-value="(val) => formApi.setFieldValue('i18n', val)"
         />
       </template>

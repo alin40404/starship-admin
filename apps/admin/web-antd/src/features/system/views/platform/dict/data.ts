@@ -9,6 +9,7 @@ import type { OnActionClickFn } from '#/adapter/vxe-table';
 import type { DictItemRow, DictTypeRow } from '#/features/system/api/dict';
 import { formatDateTime } from '@vben/utils';
 import { z } from '#/adapter/form';
+import { getMissingRequiredLanguages } from '#/composables/use-active-languages';
 import { TABLE_CELL_EMPTY } from '#/constants/table';
 import { DICT_PERMISSIONS } from '#/features/system/constants/dict-permissions';
 import { $t } from '#/locales';
@@ -190,6 +191,16 @@ export function buildDictTypeFormSchema(isEdit = false): VbenFormSchema[] {
       label: $t('platform.dict.name'),
       modelPropName: 'modelValue',
       rules: z.record(z.string(), z.string()).superRefine((val, ctx) => {
+        const missing = getMissingRequiredLanguages(val);
+        if (missing.length > 0) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: $t('system.language.i18nRequiredError', [
+              missing.join(' / '),
+            ]),
+          });
+          return;
+        }
         const hasAny = Object.values(val || {}).some(
           (item) => typeof item === 'string' && item.trim() !== '',
         );
@@ -333,6 +344,16 @@ export function buildDictItemFormSchema(isEdit = false): VbenFormSchema[] {
       label: $t('platform.dict.label'),
       modelPropName: 'modelValue',
       rules: z.record(z.string(), z.string()).superRefine((val, ctx) => {
+        const missing = getMissingRequiredLanguages(val);
+        if (missing.length > 0) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: $t('system.language.i18nRequiredError', [
+              missing.join(' / '),
+            ]),
+          });
+          return;
+        }
         const hasAny = Object.values(val || {}).some(
           (item) => typeof item === 'string' && item.trim() !== '',
         );

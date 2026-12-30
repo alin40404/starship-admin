@@ -135,7 +135,7 @@ class DictTypeController extends Controller
                 is_array($data['i18n']) ? $data['i18n'] : [],
                 'i18n',
                 100,
-                false,
+                true,
             );
             $flatName = $hasName ? trim((string) ($data['name'] ?? '')) : '';
             if ($clean === [] && $flatName !== '') {

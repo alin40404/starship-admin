@@ -100,7 +100,7 @@ class DictItemController extends Controller
                 is_array($data['i18n']) ? $data['i18n'] : [],
                 'i18n',
                 100,
-                false,
+                true,
             );
             $flatLabel = $hasLabel ? trim((string) ($data['label'] ?? '')) : '';
             if ($clean === [] && $flatLabel !== '') {

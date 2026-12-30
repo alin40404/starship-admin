@@ -129,11 +129,20 @@ class FoundationI18nFeatureTest extends TestCase
         $headers = $this->asSuperAdmin();
         $typeCode = 'i18n_test_'.bin2hex(random_bytes(3));
 
-        // 字典类型支持可选 i18n，留空报错
+        // 字典类型留空或缺少必填语言 en-US 时均报 422
         $this->withHeaders($headers)
             ->postJson('/admin-api/system/dict-types', [
                 'code' => $typeCode,
                 'i18n' => [],
+            ])
+            ->assertStatus(422);
+
+        $this->withHeaders($headers)
+            ->postJson('/admin-api/system/dict-types', [
+                'code' => $typeCode,
+                'i18n' => [
+                    'zh-CN' => '测试字典',
+                ],
             ])
             ->assertStatus(422);
 
@@ -151,6 +160,19 @@ class FoundationI18nFeatureTest extends TestCase
             ->assertJsonPath('data.i18n.en-US', 'Test Dictionary');
 
         $typeId = (int) $typeRes->json('data.id');
+
+        // 新增字典项缺少必填语言 en-US 时应报 422
+        $this->withHeaders($headers)
+            ->postJson('/admin-api/system/dict-items', [
+                'dict_type_id' => $typeId,
+                'value' => 'alpha_missing_en',
+                'i18n' => [
+                    'zh-CN' => '甲项',
+                ],
+                'sort' => 10,
+                'status' => 1,
+            ])
+            ->assertStatus(422);
 
         // 新增带 i18n 的字典项
         $itemRes = $this->withHeaders($headers)
