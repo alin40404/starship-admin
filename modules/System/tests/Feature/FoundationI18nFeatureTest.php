@@ -174,11 +174,13 @@ class FoundationI18nFeatureTest extends TestCase
             ])
             ->assertStatus(422);
 
-        // 新增带 i18n 的字典项
+        // 新增带 i18n、icon 与 color 的字典项
         $itemRes = $this->withHeaders($headers)
             ->postJson('/admin-api/system/dict-items', [
                 'dict_type_id' => $typeId,
                 'value' => 'alpha',
+                'icon' => 'lucide:star',
+                'color' => 'green',
                 'i18n' => [
                     'zh-CN' => '甲项',
                     'en-US' => 'Alpha Item',
@@ -187,26 +189,34 @@ class FoundationI18nFeatureTest extends TestCase
                 'status' => 1,
             ])
             ->assertOk()
-            ->assertJsonPath('data.label', '甲项');
+            ->assertJsonPath('data.label', '甲项')
+            ->assertJsonPath('data.icon', 'lucide:star')
+            ->assertJsonPath('data.color', 'green');
 
         $itemId = (int) $itemRes->json('data.id');
 
-        // DictStore 按语言解析
+        // DictStore 按语言解析并透传 icon / color
         $enOptions = DictStore::options($typeCode, 'en-US');
         $this->assertSame('Alpha Item', $enOptions[0]['label']);
+        $this->assertSame('lucide:star', $enOptions[0]['icon']);
+        $this->assertSame('green', $enOptions[0]['color']);
 
         $zhOptions = DictStore::options($typeCode, 'zh-CN');
         $this->assertSame('甲项', $zhOptions[0]['label']);
 
-        // 接口 options 响应 Accept-Language
+        // 接口 options 响应 Accept-Language 并返回 icon / color
         $this->withHeaders(array_merge($headers, ['Accept-Language' => 'en-US']))
             ->getJson("/admin-api/system/dict-options/{$typeCode}")
             ->assertOk()
-            ->assertJsonPath('data.0.label', 'Alpha Item');
+            ->assertJsonPath('data.0.label', 'Alpha Item')
+            ->assertJsonPath('data.0.icon', 'lucide:star')
+            ->assertJsonPath('data.0.color', 'green');
 
-        // 更新译文后缓存应立即失效
+        // 更新译文与 icon/color 后缓存应立即失效
         $this->withHeaders($headers)
             ->postJson("/admin-api/system/dict-items/{$itemId}", [
+                'icon' => 'lucide:zap',
+                'color' => 'purple',
                 'i18n' => [
                     'zh-CN' => '甲项新',
                     'en-US' => 'Alpha Updated',
@@ -214,7 +224,10 @@ class FoundationI18nFeatureTest extends TestCase
             ])
             ->assertOk();
 
-        $this->assertSame('Alpha Updated', DictStore::options($typeCode, 'en-US')[0]['label']);
+        $updatedOptions = DictStore::options($typeCode, 'en-US');
+        $this->assertSame('Alpha Updated', $updatedOptions[0]['label']);
+        $this->assertSame('lucide:zap', $updatedOptions[0]['icon']);
+        $this->assertSame('purple', $updatedOptions[0]['color']);
 
         // 旧记录（i18n 为 null）回退原 label
         DictItem::query()->create([

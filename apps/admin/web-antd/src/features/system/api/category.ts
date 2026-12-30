@@ -10,7 +10,9 @@ export interface CategoryI18nMap {
 }
 
 export interface CategoryTypeOption {
+  color?: null | string;
   i18n?: Record<string, string> | null;
+  icon?: null | string;
   label: string;
   sort: number;
   value: string;
@@ -62,9 +64,13 @@ export function fetchCategoryOptionsTypes() {
   );
 }
 
-export function fetchCategoryTree(params?: CategoryTreeQuery) {
+export function fetchCategoryTree(
+  params?: CategoryTreeQuery,
+  options?: { signal?: AbortSignal },
+) {
   return requestClient.get<CategoryTreeNode[]>('/system/categories/tree', {
     params,
+    signal: options?.signal,
   });
 }
 

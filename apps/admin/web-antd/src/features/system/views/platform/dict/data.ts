@@ -7,14 +7,26 @@ import { buildMobileCrudFromColumns } from '#/adapter/mobile-list';
 import type { OnActionClickFn } from '#/adapter/vxe-table';
 
 import type { DictItemRow, DictTypeRow } from '#/features/system/api/dict';
+import { h } from 'vue';
+
+import { IconifyIcon } from '@vben/icons';
 import { formatDateTime } from '@vben/utils';
+
+import { Tag } from 'ant-design-vue';
+
 import { z } from '#/adapter/form';
 import { getMissingRequiredLanguages } from '#/composables/use-active-languages';
 import { TABLE_CELL_EMPTY } from '#/constants/table';
 import { DICT_PERMISSIONS } from '#/features/system/constants/dict-permissions';
 import { $t } from '#/locales';
 
-import { dictTypeName, resolveDictItemLabel } from './i18n';
+import {
+  DICT_COLOR_SWATCH,
+  dictTypeName,
+  getDictColorOptions,
+  resolveDictIconColor,
+  resolveDictItemLabel,
+} from './i18n';
 
 export type DictAccessChecker = {
   can: (code: string) => boolean;
@@ -268,9 +280,30 @@ export function useDictItemColumns(
       field: 'label',
       formatter: ({ row }: { row: DictItemRow }) =>
         resolveDictItemLabel(typeCode, row),
-      minWidth: 120,
+      minWidth: 140,
       mobile: {
         format: (row) => resolveDictItemLabel(typeCode, row),
+      },
+      slots: {
+        default: ({ row }: { row: DictItemRow }) => {
+          const text = resolveDictItemLabel(typeCode, row);
+          const icon = row.icon?.trim();
+          if (!icon) {
+            return text;
+          }
+          return h(
+            'span',
+            { class: 'inline-flex min-w-0 items-center gap-1.5' },
+            [
+              h(IconifyIcon, {
+                class: 'size-4 shrink-0',
+                icon,
+                style: { color: resolveDictIconColor(row.color) },
+              }),
+              h('span', { class: 'min-w-0 truncate' }, text),
+            ],
+          );
+        },
       },
       title: $t('platform.dict.label'),
     },
@@ -279,6 +312,26 @@ export function useDictItemColumns(
       field: 'value',
       minWidth: 120,
       title: $t('platform.dict.value'),
+    },
+    {
+      align: 'center',
+      field: 'color',
+      slots: {
+        default: ({ row }: { row: DictItemRow }) => {
+          const color = row.color?.trim();
+          if (!color) {
+            return TABLE_CELL_EMPTY;
+          }
+          const preset = color.toLowerCase();
+          const label =
+            preset in DICT_COLOR_SWATCH
+              ? $t(`platform.dict.colors.${preset}`)
+              : color;
+          return h(Tag, { color }, () => label);
+        },
+      },
+      title: $t('platform.dict.color'),
+      width: 96,
     },
     { field: 'sort', title: $t('platform.dict.sort'), width: 80 },
     {
@@ -371,6 +424,56 @@ export function buildDictItemFormSchema(isEdit = false): VbenFormSchema[] {
       fieldName: 'value',
       label: $t('platform.dict.value'),
       rules: 'required',
+    },
+    {
+      component: 'IconPicker',
+      componentProps: {
+        allowClear: true,
+        class: 'w-full',
+        placeholder: $t('platform.dict.iconPlaceholder'),
+        prefix: 'lucide',
+      },
+      fieldName: 'icon',
+      label: $t('platform.dict.icon'),
+    },
+    {
+      component: 'Select',
+      componentProps: {
+        allowClear: true,
+        class: 'w-full',
+        optionFilterProp: 'label',
+        options: getDictColorOptions(),
+        placeholder: $t('platform.dict.colorPlaceholder'),
+        showSearch: true,
+      },
+      fieldName: 'color',
+      label: $t('platform.dict.color'),
+      renderComponentContent() {
+        return {
+          option: (slotProps: { label?: string; swatch?: string; value?: string }) =>
+            h(
+              'span',
+              { class: 'inline-flex min-w-0 items-center gap-2' },
+              [
+                h('span', {
+                  class:
+                    'inline-block size-2.5 shrink-0 rounded-full border border-black/10',
+                  style: {
+                    backgroundColor:
+                      slotProps.swatch ??
+                      DICT_COLOR_SWATCH[String(slotProps.value ?? '')] ??
+                      '#64748b',
+                  },
+                }),
+                h(
+                  'span',
+                  { class: 'truncate' },
+                  slotProps.label ?? String(slotProps.value ?? ''),
+                ),
+              ],
+            ),
+        };
+      },
     },
     {
       component: 'InputNumber',

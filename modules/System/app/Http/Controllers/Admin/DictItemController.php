@@ -37,11 +37,21 @@ class DictItemController extends Controller
             'label' => ['sometimes', 'nullable', 'string', 'max:100'],
             'i18n' => ['sometimes', 'nullable', 'array'],
             'value' => ['required', 'string', 'max:100'],
+            'icon' => ['nullable', 'string', 'max:100'],
             'color' => ['nullable', 'string', 'max:50'],
             'sort' => ['sometimes', 'integer'],
             'status' => ['sometimes', 'integer', 'in:0,1'],
             'remark' => ['nullable', 'string', 'max:255'],
         ]);
+
+        if (array_key_exists('icon', $data)) {
+            $icon = trim((string) ($data['icon'] ?? ''));
+            $data['icon'] = $icon !== '' ? $icon : null;
+        }
+        if (array_key_exists('color', $data)) {
+            $color = trim((string) ($data['color'] ?? ''));
+            $data['color'] = $color !== '' ? $color : null;
+        }
 
         $data = $this->normalizeLabelAndI18n($data, false);
 
@@ -60,11 +70,21 @@ class DictItemController extends Controller
             'label' => ['sometimes', 'nullable', 'string', 'max:100'],
             'i18n' => ['sometimes', 'nullable', 'array'],
             'value' => ['sometimes', 'string', 'max:100'],
+            'icon' => ['nullable', 'string', 'max:100'],
             'color' => ['nullable', 'string', 'max:50'],
             'sort' => ['sometimes', 'integer'],
             'status' => ['sometimes', 'integer', 'in:0,1'],
             'remark' => ['nullable', 'string', 'max:255'],
         ]);
+
+        if (array_key_exists('icon', $data)) {
+            $icon = trim((string) ($data['icon'] ?? ''));
+            $data['icon'] = $icon !== '' ? $icon : null;
+        }
+        if (array_key_exists('color', $data)) {
+            $color = trim((string) ($data['color'] ?? ''));
+            $data['color'] = $color !== '' ? $color : null;
+        }
 
         $data = $this->normalizeLabelAndI18n($data, true, $item);
 

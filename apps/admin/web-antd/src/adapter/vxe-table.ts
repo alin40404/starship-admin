@@ -330,7 +330,14 @@ setupVbenVxeTable({
           {
             ...props,
             color,
-            ...objectOmit(tagItem ?? {}, ['label', 'color']),
+            ...objectOmit(tagItem ?? {}, [
+              'label',
+              'color',
+              'value',
+              'icon',
+              'i18n',
+              'sort',
+            ]),
           },
           { default: () => label },
         );

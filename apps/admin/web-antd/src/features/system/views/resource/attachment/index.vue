@@ -1,14 +1,18 @@
 <script lang="ts" setup>
 import type { OnActionClickParams, VxeTableGridOptions } from '#/adapter/vxe-table';
-import type { AttachmentRow } from '#/features/system/api/attachment';
+import type {
+  AttachmentCategoryOption,
+  AttachmentRow,
+} from '#/features/system/api/attachment';
+import type { LaravelPaginate } from '#/features/system/api/types';
 
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { Page } from '@vben/common-ui';
 import { IconifyIcon, Plus } from '@vben/icons';
 import { $t } from '@vben/locales';
-import { usePreferences } from '@vben/preferences';
+import { preferences, usePreferences } from '@vben/preferences';
 
 import { Button, message, Modal, Tooltip } from 'ant-design-vue';
 
@@ -29,7 +33,14 @@ import {
   mapDictItemOptions,
 } from '#/features/system/views/platform/dict/i18n';
 
-import { buildCategoryTagOptions, useColumns, useGridFormSchema, ALL_ATTACHMENT_CATEGORY_KEY } from './data';
+import {
+  ALL_ATTACHMENT_CATEGORY_KEY,
+  buildCategoryTagOptions,
+  getAttachmentCategoryColor,
+  getAttachmentCategoryIcon,
+  useColumns,
+  useGridFormSchema,
+} from './data';
 import AttachmentFlowView from './modules/flow-view.vue';
 import AttachmentMobileBody from './modules/mobile-body.vue';
 import UploadForm from './modules/upload-form.vue';
@@ -51,7 +62,7 @@ const attachmentAccess = {
 };
 
 const activeCategory = ref(ALL_CATEGORY_KEY);
-const categoryOptionsRaw = ref<{ label: string; value: string }[]>([]);
+const categoryOptionsRaw = ref<AttachmentCategoryOption[]>([]);
 const categoryOptions = computed(() =>
   mapDictItemOptions(
     DICT_TYPE_CODE.attachmentCategory,
@@ -174,7 +185,91 @@ async function loadMoreFlow() {
   }
 }
 
+const ATTACHMENT_CACHE_TTL = 30_000;
+const attachmentCache = new Map<
+  string,
+  { data: LaravelPaginate<AttachmentRow>; fetchedAt: number }
+>();
+let activeAbortController: AbortController | null = null;
+let activeQuerySeq = 0;
+let pendingCategoryRaf: null | number = null;
+let lastCategoryColumnVisible = true;
+let lastRenderedResult: LaravelPaginate<AttachmentRow> | null = null;
+
+function getAttachmentCacheKey(category: string, pageSize: number) {
+  return `${preferences.app.locale}::${viewMode.value}::${pageSize}::${category}`;
+}
+
+function isAttachmentCacheable(
+  pageNum: number,
+  sort: { field?: string; order?: null | string } | undefined,
+  formValues?: Record<string, any>,
+) {
+  if (pageNum !== 1) {
+    return false;
+  }
+  if (sort?.field && (sort.order === 'asc' || sort.order === 'desc')) {
+    return false;
+  }
+  if (formValues?.file_name || formValues?.file_ext || formValues?.storage) {
+    return false;
+  }
+  return true;
+}
+
+function readAttachmentCache(key: string): LaravelPaginate<AttachmentRow> | null {
+  const entry = attachmentCache.get(key);
+  if (!entry) {
+    return null;
+  }
+  if (Date.now() - entry.fetchedAt > ATTACHMENT_CACHE_TTL) {
+    attachmentCache.delete(key);
+    return null;
+  }
+  return entry.data;
+}
+
+function clearAttachmentCache() {
+  attachmentCache.clear();
+}
+
+function cancelPendingAttachmentQuery() {
+  if (pendingCategoryRaf !== null) {
+    cancelAnimationFrame(pendingCategoryRaf);
+    pendingCategoryRaf = null;
+  }
+  if (activeAbortController) {
+    activeAbortController.abort();
+    activeAbortController = null;
+  }
+}
+
+function syncCategoryColumnVisibility() {
+  const shouldShow = activeCategory.value === ALL_CATEGORY_KEY;
+  if (shouldShow === lastCategoryColumnVisible) {
+    return;
+  }
+  lastCategoryColumnVisible = shouldShow;
+  const grid = gridApi?.grid;
+  if (!grid) {
+    return;
+  }
+  if (shouldShow) {
+    void grid.showColumn?.('category');
+  } else {
+    void grid.hideColumn?.('category');
+  }
+}
+
+watch(
+  () => preferences.app.locale,
+  () => {
+    clearAttachmentCache();
+  },
+);
+
 function syncGridColumns() {
+  lastCategoryColumnVisible = activeCategory.value === ALL_CATEGORY_KEY;
   gridApi.setGridOptions({
     columns: columns.value as VxeTableGridOptions<AttachmentRow>['columns'],
   } as VxeTableGridOptions<AttachmentRow>);
@@ -218,14 +313,39 @@ function onRefresh() {
   gridApi.query();
 }
 
+function onAfterMutate() {
+  clearAttachmentCache();
+  onRefresh();
+}
+
 function onCategoryChange(value: string) {
   if (activeCategory.value === value) {
     return;
   }
   activeCategory.value = value;
-  clearSelection();
-  syncGridColumns();
-  onRefresh();
+  if (selectedRows.value.length > 0) {
+    clearSelection();
+  }
+  cancelPendingAttachmentQuery();
+  pendingCategoryRaf = requestAnimationFrame(() => {
+    pendingCategoryRaf = null;
+    if (isMobile.value) {
+      return;
+    }
+    if (isFlowMode.value) {
+      const cached = readAttachmentCache(
+        getAttachmentCacheKey(activeCategory.value, getGridPageSize()),
+      );
+      if (cached) {
+        flowRows.value = cached.data ?? [];
+        flowPage.value = 1;
+        flowTotal.value = cached.total;
+        lastRenderedResult = cached;
+        return;
+      }
+    }
+    void gridApi.query();
+  });
 }
 
 function onMobileCategoryChange(value: string) {
@@ -268,6 +388,7 @@ async function onDelete(row: AttachmentRow) {
 
 async function performDelete(row: AttachmentRow) {
   await deleteAttachment(row.id);
+  clearAttachmentCache();
   message.success($t('crud.deleted'));
   clearSelection();
   onRefresh();
@@ -284,6 +405,7 @@ function onBatchDelete() {
     title: $t('resource.attachment.batchDeleteTitle'),
     async onOk() {
       const result = await batchDeleteAttachments(ids);
+      clearAttachmentCache();
       message.success($t('resource.attachment.batchDeleted', [result.deleted]));
       clearSelection();
       onRefresh();
@@ -301,10 +423,14 @@ onMounted(async () => {
   syncFlowTeleportTarget();
 });
 
+onBeforeUnmount(() => {
+  cancelPendingAttachmentQuery();
+});
+
 const columns = computed(() =>
   useColumns(onActionClick, attachmentAccess, {
     categoryTagOptions: buildCategoryTagOptions(categoryOptionsRaw.value),
-    showCategoryColumn: activeCategory.value === ALL_CATEGORY_KEY,
+    showCategoryColumn: true,
   }),
 );
 
@@ -330,29 +456,96 @@ const [Grid, gridApi] = useVbenVxeGrid<AttachmentRow>({
             ? attachmentFlowPageSize.value
             : page.pageSize;
           const pageNum = isFlowMode.value ? 1 : page.currentPage;
-          const result = await fetchAttachmentPage(
-            buildAttachmentQueryParams(pageNum, pageSize, sort, formValues),
-          );
-          if (isFlowMode.value) {
-            flowRows.value = result.data ?? [];
-            flowPage.value = 1;
-            flowTotal.value = result.total;
+          const category = activeCategory.value;
+          const cacheable = isAttachmentCacheable(pageNum, sort, formValues);
+          const cacheKey = getAttachmentCacheKey(category, pageSize);
+
+          if (cacheable) {
+            const cached = readAttachmentCache(cacheKey);
+            if (cached) {
+              if (isFlowMode.value) {
+                flowRows.value = cached.data ?? [];
+                flowPage.value = 1;
+                flowTotal.value = cached.total;
+              }
+              lastRenderedResult = cached;
+              syncCategoryColumnVisibility();
+              return cached;
+            }
           }
-          return result;
+
+          if (activeAbortController) {
+            activeAbortController.abort();
+          }
+          const controller = new AbortController();
+          activeAbortController = controller;
+          const seq = ++activeQuerySeq;
+
+          try {
+            const result = await fetchAttachmentPage(
+              buildAttachmentQueryParams(pageNum, pageSize, sort, formValues),
+              { signal: controller.signal },
+            );
+            if (seq !== activeQuerySeq || controller.signal.aborted) {
+              return lastRenderedResult ?? result;
+            }
+            if (cacheable) {
+              attachmentCache.set(cacheKey, {
+                data: result,
+                fetchedAt: Date.now(),
+              });
+            }
+            if (isFlowMode.value) {
+              flowRows.value = result.data ?? [];
+              flowPage.value = 1;
+              flowTotal.value = result.total;
+            }
+            lastRenderedResult = result;
+            syncCategoryColumnVisibility();
+            return result;
+          } catch (error) {
+            if (seq !== activeQuerySeq || controller.signal.aborted) {
+              return (
+                lastRenderedResult ?? {
+                  current_page: pageNum,
+                  data: [],
+                  last_page: 1,
+                  per_page: pageSize,
+                  total: 0,
+                }
+              );
+            }
+            throw error;
+          } finally {
+            if (activeAbortController === controller) {
+              activeAbortController = null;
+            }
+          }
         },
       },
       sort: true,
     },
     rowConfig: { keyField: 'id' },
     sortConfig: { remote: true },
-    toolbarConfig: { custom: true, refresh: true, search: true, zoom: true },
+    toolbarConfig: {
+      custom: true,
+      refresh: true,
+      refreshOptions: {
+        queryMethod: async () => {
+          clearAttachmentCache();
+          await gridApi.query();
+        },
+      },
+      search: true,
+      zoom: true,
+    },
   } as VxeTableGridOptions<AttachmentRow>,
 });
 </script>
 
 <template>
   <Page auto-content-height>
-    <UploadForm ref="uploadFormRef" @success="onRefresh" />
+    <UploadForm ref="uploadFormRef" @success="onAfterMutate" />
     <div
       class="bg-card flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-border md:min-h-[520px] md:flex-row"
     >
@@ -369,17 +562,31 @@ const [Grid, gridApi] = useVbenVxeGrid<AttachmentRow>({
             type="button"
             @click="onCategoryChange(ALL_CATEGORY_KEY)"
           >
-            {{ $t('system.shared.all') }}
+            <IconifyIcon
+              class="attachment-category-item__icon"
+              :icon="getAttachmentCategoryIcon({ value: ALL_CATEGORY_KEY })"
+              :style="{ color: getAttachmentCategoryColor({ value: ALL_CATEGORY_KEY }) }"
+            />
+            <span class="attachment-category-item__label">
+              {{ $t('system.shared.all') }}
+            </span>
           </button>
           <button
-            v-for="item in categoryOptions"
+            v-for="(item, index) in categoryOptions"
             :key="item.value"
             class="attachment-category-item"
             :class="{ 'is-active': activeCategory === item.value }"
             type="button"
             @click="onCategoryChange(item.value)"
           >
-            {{ item.label }}
+            <IconifyIcon
+              class="attachment-category-item__icon"
+              :icon="getAttachmentCategoryIcon(item)"
+              :style="{ color: getAttachmentCategoryColor(item, index) }"
+            />
+            <span class="attachment-category-item__label">
+              {{ item.label }}
+            </span>
           </button>
         </div>
       </aside>
@@ -672,6 +879,9 @@ const [Grid, gridApi] = useVbenVxeGrid<AttachmentRow>({
 }
 
 .attachment-category-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   flex-shrink: 0;
   scroll-snap-align: start;
   border: 1px solid hsl(var(--border));
@@ -687,6 +897,19 @@ const [Grid, gridApi] = useVbenVxeGrid<AttachmentRow>({
     color 0.2s;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.attachment-category-item__icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.attachment-category-item__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .attachment-category-item:hover {
@@ -716,6 +939,7 @@ const [Grid, gridApi] = useVbenVxeGrid<AttachmentRow>({
   }
 
   .attachment-category-item {
+    display: flex;
     width: 100%;
     border: 0;
     border-left: 2px solid transparent;

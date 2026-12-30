@@ -108,3 +108,99 @@ export function resolveDictItemLabel(
 ): string {
   return dictItemLabel(resolveTypeCode(typeCode), item);
 }
+
+/** 字典项语义预设色（兼作 Tag 颜色名与 Icon 色值映射） */
+export const DICT_COLOR_SWATCH: Record<string, string> = {
+  blue: '#2563eb',
+  cyan: '#0891b2',
+  default: '#64748b',
+  geekblue: '#4f46e5',
+  gold: '#d97706',
+  green: '#16a34a',
+  lime: '#65a30d',
+  magenta: '#db2777',
+  orange: '#ea580c',
+  purple: '#9333ea',
+  red: '#dc2626',
+  volcano: '#e11d48',
+};
+
+const DICT_FALLBACK_TAG_COLORS = [
+  'blue',
+  'cyan',
+  'geekblue',
+  'purple',
+  'magenta',
+  'volcano',
+  'orange',
+  'gold',
+  'lime',
+  'green',
+] as const;
+
+const DICT_FALLBACK_ICON_COLORS = [
+  '#0891b2',
+  '#4f46e5',
+  '#d97706',
+  '#0d9488',
+  '#dc2626',
+  '#64748b',
+] as const;
+
+export const DICT_COLOR_KEYS = [
+  'blue',
+  'green',
+  'purple',
+  'magenta',
+  'orange',
+  'cyan',
+  'geekblue',
+  'gold',
+  'red',
+  'volcano',
+  'lime',
+  'default',
+] as const;
+
+export function getDictColorOptions() {
+  return DICT_COLOR_KEYS.map((value) => ({
+    label: $t(`platform.dict.colors.${value}`),
+    swatch: DICT_COLOR_SWATCH[value] ?? '#64748b',
+    value,
+  }));
+}
+
+export function resolveDictIconColor(
+  color?: null | string,
+  fallbackIndex?: number,
+): string {
+  const raw = color?.trim() ?? '';
+  if (raw) {
+    const preset = DICT_COLOR_SWATCH[raw.toLowerCase()];
+    if (preset) {
+      return preset;
+    }
+    if (raw.startsWith('#') || raw.startsWith('rgb') || raw.startsWith('hsl')) {
+      return raw;
+    }
+  }
+  if (typeof fallbackIndex === 'number') {
+    return DICT_FALLBACK_ICON_COLORS[
+      Math.abs(fallbackIndex) % DICT_FALLBACK_ICON_COLORS.length
+    ]!;
+  }
+  return '#64748b';
+}
+
+export function resolveDictTagColor(
+  color?: null | string,
+  fallbackIndex = 0,
+): string {
+  const raw = color?.trim() ?? '';
+  if (raw) {
+    return raw;
+  }
+  return DICT_FALLBACK_TAG_COLORS[
+    Math.abs(fallbackIndex) % DICT_FALLBACK_TAG_COLORS.length
+  ]!;
+}

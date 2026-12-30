@@ -20,6 +20,7 @@ export interface DictItemRow {
   label: string;
   i18n?: Record<string, string> | null;
   value: string;
+  icon: string | null;
   color: string | null;
   sort: number;
   status: number;
@@ -58,14 +59,17 @@ export interface DictItemSavePayload {
   label?: string;
   i18n?: Record<string, string>;
   value: string;
-  color?: string;
+  icon?: null | string;
+  color?: null | string;
   sort?: number;
   status?: number;
   remark?: string;
 }
 
 export interface DictOption {
+  color?: null | string;
   i18n?: Record<string, string> | null;
+  icon?: null | string;
   label: string;
   sort: number;
   value: string;

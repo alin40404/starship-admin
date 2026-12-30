@@ -18,14 +18,14 @@ class DictSeeder extends Seeder
 
         $attachmentCategory = $this->seedType('attachment_category', '附件分类', ['zh-CN' => '附件分类', 'en-US' => 'Attachment Category'], '附件管理分类');
         $categories = [
-            ['value' => 'image', 'label' => '图片', 'i18n' => ['zh-CN' => '图片', 'en-US' => 'Image'], 'sort' => 10],
-            ['value' => 'video', 'label' => '视频', 'i18n' => ['zh-CN' => '视频', 'en-US' => 'Video'], 'sort' => 20],
-            ['value' => 'audio', 'label' => '音频', 'i18n' => ['zh-CN' => '音频', 'en-US' => 'Audio'], 'sort' => 25],
-            ['value' => 'document', 'label' => '文档', 'i18n' => ['zh-CN' => '文档', 'en-US' => 'Document'], 'sort' => 30],
-            ['value' => 'resources', 'label' => '资源', 'i18n' => ['zh-CN' => '资源', 'en-US' => 'Resources'], 'sort' => 40],
+            ['value' => 'image', 'label' => '图片', 'i18n' => ['zh-CN' => '图片', 'en-US' => 'Image'], 'sort' => 10, 'icon' => 'lucide:image', 'color' => 'green'],
+            ['value' => 'video', 'label' => '视频', 'i18n' => ['zh-CN' => '视频', 'en-US' => 'Video'], 'sort' => 20, 'icon' => 'lucide:video', 'color' => 'purple'],
+            ['value' => 'audio', 'label' => '音频', 'i18n' => ['zh-CN' => '音频', 'en-US' => 'Audio'], 'sort' => 25, 'icon' => 'lucide:music', 'color' => 'magenta'],
+            ['value' => 'document', 'label' => '文档', 'i18n' => ['zh-CN' => '文档', 'en-US' => 'Document'], 'sort' => 30, 'icon' => 'lucide:file-text', 'color' => 'blue'],
+            ['value' => 'resources', 'label' => '资源', 'i18n' => ['zh-CN' => '资源', 'en-US' => 'Resources'], 'sort' => 40, 'icon' => 'lucide:package', 'color' => 'orange'],
         ];
         foreach ($categories as $item) {
-            $this->seedItem($attachmentCategory->id, $item['value'], $item['label'], $item['i18n'], $item['sort']);
+            $this->seedItem($attachmentCategory->id, $item['value'], $item['label'], $item['i18n'], $item['sort'], $item['icon'], $item['color']);
         }
         DictItem::query()
             ->where('dict_type_id', $attachmentCategory->id)
@@ -35,13 +35,13 @@ class DictSeeder extends Seeder
 
         $categoryType = $this->seedType('category_type', '栏目类型', ['zh-CN' => '栏目类型', 'en-US' => 'Column Type'], '分类管理栏目类型');
         $categoryTypes = [
-            ['value' => 'default', 'label' => '默认', 'i18n' => ['zh-CN' => '默认', 'en-US' => 'Default'], 'sort' => 0],
-            ['value' => 'page', 'label' => '单页', 'i18n' => ['zh-CN' => '单页', 'en-US' => 'Page'], 'sort' => 10],
-            ['value' => 'article', 'label' => '文章', 'i18n' => ['zh-CN' => '文章', 'en-US' => 'Article'], 'sort' => 20],
-            ['value' => 'test', 'label' => '测试', 'i18n' => ['zh-CN' => '测试', 'en-US' => 'Test'], 'sort' => 30],
+            ['value' => 'default', 'label' => '默认', 'i18n' => ['zh-CN' => '默认', 'en-US' => 'Default'], 'sort' => 0, 'icon' => 'lucide:folder', 'color' => 'default'],
+            ['value' => 'page', 'label' => '单页', 'i18n' => ['zh-CN' => '单页', 'en-US' => 'Page'], 'sort' => 10, 'icon' => 'lucide:file-text', 'color' => 'blue'],
+            ['value' => 'article', 'label' => '文章', 'i18n' => ['zh-CN' => '文章', 'en-US' => 'Article'], 'sort' => 20, 'icon' => 'lucide:newspaper', 'color' => 'green'],
+            ['value' => 'test', 'label' => '测试', 'i18n' => ['zh-CN' => '测试', 'en-US' => 'Test'], 'sort' => 30, 'icon' => 'lucide:flask-conical', 'color' => 'purple'],
         ];
         foreach ($categoryTypes as $item) {
-            $this->seedItem($categoryType->id, $item['value'], $item['label'], $item['i18n'], $item['sort']);
+            $this->seedItem($categoryType->id, $item['value'], $item['label'], $item['i18n'], $item['sort'], $item['icon'], $item['color']);
         }
         DictStore::forget('category_type');
 
@@ -92,8 +92,15 @@ class DictSeeder extends Seeder
     /**
      * @param  array<string, string>|null  $i18n
      */
-    private function seedItem(int $dictTypeId, string $value, string $label, ?array $i18n, int $sort): DictItem
-    {
+    private function seedItem(
+        int $dictTypeId,
+        string $value,
+        string $label,
+        ?array $i18n,
+        int $sort,
+        ?string $icon = null,
+        ?string $color = null,
+    ): DictItem {
         $existing = DictItem::query()
             ->where('dict_type_id', $dictTypeId)
             ->where('value', $value)
@@ -105,13 +112,25 @@ class DictSeeder extends Seeder
                 'value' => $value,
                 'label' => $label,
                 'i18n' => $i18n,
+                'icon' => $icon,
+                'color' => $color,
                 'sort' => $sort,
                 'status' => 1,
             ]);
         }
 
+        $patch = [];
         if ($i18n !== null && ($existing->i18n === null || $existing->i18n === [])) {
-            $existing->update(['i18n' => $i18n]);
+            $patch['i18n'] = $i18n;
+        }
+        if ($icon !== null && ($existing->icon === null || trim($existing->icon) === '')) {
+            $patch['icon'] = $icon;
+        }
+        if ($color !== null && ($existing->color === null || trim($existing->color) === '')) {
+            $patch['color'] = $color;
+        }
+        if ($patch !== []) {
+            $existing->update($patch);
         }
 
         return $existing;

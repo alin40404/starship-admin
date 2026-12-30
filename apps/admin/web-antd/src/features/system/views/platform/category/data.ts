@@ -211,10 +211,7 @@ export function useColumns(
       width: 48,
     },
     { field: 'id', title: 'ID', width: 72 },
-  ];
-
-  if (showTypeColumn) {
-    columns.push({
+    {
       align: 'center',
       cellRender: {
         name: 'CellTag',
@@ -222,9 +219,10 @@ export function useColumns(
       },
       field: 'type',
       title: $t('platform.category.type'),
+      visible: showTypeColumn,
       width: 100,
-    });
-  }
+    },
+  ];
 
   columns.push(
     {

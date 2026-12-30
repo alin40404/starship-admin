@@ -89,8 +89,10 @@ const [Modal, modalApi] = useVbenModal({
         ?.trim() ||
       '';
     const payload: DictItemSavePayload = {
+      color: values.color?.trim() || null,
       dict_type_id: activeType.value.id,
       i18n,
+      icon: values.icon?.trim() || null,
       label: derivedLabel,
       remark: values.remark,
       sort: values.sort,
@@ -131,7 +133,9 @@ function open(type: DictTypeRow, item?: DictItemRow) {
 
   if (id && item) {
     formApi.setValues({
+      color: item.color || undefined,
       i18n: hydrateI18n(item.i18n, item.label),
+      icon: item.icon ?? '',
       remark: item.remark ?? '',
       sort: item.sort ?? 0,
       status: item.status,
@@ -139,7 +143,9 @@ function open(type: DictTypeRow, item?: DictItemRow) {
     }, false);
   } else {
     formApi.setValues({
+      color: undefined,
       i18n: {},
+      icon: '',
       remark: '',
       sort: 0,
       status: 1,

@@ -11,13 +11,13 @@ use Modules\System\App\Models\DictType;
  */
 final class DictStore
 {
-    private const CACHE_PREFIX = 'system:dict:options:v2:';
+    private const CACHE_PREFIX = 'system:dict:options:v3:';
 
-    /** @var array<string, list<array{value: string, label: string, i18n: array<string, string>, sort: int}>> */
+    /** @var array<string, list<array{value: string, label: string, i18n: array<string, string>, icon: string|null, color: string|null, sort: int}>> */
     private static array $requestCache = [];
 
     /**
-     * @return list<array{value: string, label: string, i18n: array<string, string>, sort: int}>
+     * @return list<array{value: string, label: string, i18n: array<string, string>, icon: string|null, color: string|null, sort: int}>
      */
     public static function options(string $typeCode, ?string $locale = null): array
     {
@@ -34,11 +34,15 @@ final class DictStore
         return array_map(static function (array $item) use ($preferred): array {
             $i18n = is_array($item['i18n'] ?? null) ? $item['i18n'] : [];
             $resolved = $i18n !== [] ? SystemI18n::resolve($i18n, $preferred) : '';
+            $icon = is_string($item['icon'] ?? null) ? trim($item['icon']) : '';
+            $color = is_string($item['color'] ?? null) ? trim($item['color']) : '';
 
             return [
                 'value' => (string) ($item['value'] ?? ''),
                 'label' => $resolved !== '' ? $resolved : (string) ($item['label'] ?? ''),
                 'i18n' => $i18n,
+                'icon' => $icon !== '' ? $icon : null,
+                'color' => $color !== '' ? $color : null,
                 'sort' => (int) ($item['sort'] ?? 0),
             ];
         }, $raw);
@@ -86,7 +90,7 @@ final class DictStore
     }
 
     /**
-     * @return list<array{value: string, label: string, i18n: array<string, string>, sort: int}>
+     * @return list<array{value: string, label: string, i18n: array<string, string>, icon: string|null, color: string|null, sort: int}>
      */
     private static function loadOptionsFromDatabase(string $typeCode): array
     {
@@ -104,7 +108,7 @@ final class DictStore
             ->where('status', 1)
             ->orderBy('sort')
             ->orderBy('id')
-            ->get(['value', 'label', 'i18n', 'sort'])
+            ->get(['value', 'label', 'i18n', 'icon', 'color', 'sort'])
             ->map(static function ($item): array {
                 $i18n = [];
                 if (is_array($item->i18n)) {
@@ -117,11 +121,15 @@ final class DictStore
                         }
                     }
                 }
+                $icon = is_string($item->icon) ? trim($item->icon) : '';
+                $color = is_string($item->color) ? trim($item->color) : '';
 
                 return [
                     'value' => (string) $item->value,
                     'label' => (string) $item->label,
                     'i18n' => $i18n,
+                    'icon' => $icon !== '' ? $icon : null,
+                    'color' => $color !== '' ? $color : null,
                     'sort' => (int) $item->sort,
                 ];
             })

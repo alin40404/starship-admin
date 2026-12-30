@@ -14,6 +14,8 @@ import {
   DICT_TYPE_CODE,
   dictItemLabel,
   mapDictItemOptions,
+  resolveDictIconColor,
+  resolveDictTagColor,
 } from '#/features/system/views/platform/dict/i18n';
 
 export type AttachmentAccessChecker = {
@@ -40,31 +42,38 @@ export function getAttachmentStorageTagOptions() {
   ] as const;
 }
 
-const CATEGORY_TAG_COLORS = [
-  'blue',
-  'cyan',
-  'geekblue',
-  'purple',
-  'magenta',
-  'volcano',
-  'orange',
-  'gold',
-  'lime',
-  'green',
-] as const;
-
 export type AttachmentTagOption = {
   color: string;
   label: string;
   value: string;
 };
 
+export function getAttachmentCategoryIcon(
+  item?: { icon?: null | string; value?: string } | null,
+): string {
+  if (item?.value === ALL_ATTACHMENT_CATEGORY_KEY) {
+    return 'lucide:layout-grid';
+  }
+  const icon = item?.icon?.trim();
+  return icon || 'lucide:folder';
+}
+
+export function getAttachmentCategoryColor(
+  item?: { color?: null | string; value?: string } | null,
+  index = 0,
+): string {
+  if (item?.value === ALL_ATTACHMENT_CATEGORY_KEY) {
+    return 'hsl(var(--primary))';
+  }
+  return resolveDictIconColor(item?.color, index);
+}
+
 export function buildCategoryTagOptions(
-  items: { label: string; value: string }[] = [],
+  items: { color?: null | string; i18n?: Record<string, string> | null; icon?: null | string; label: string; value: string }[] = [],
 ): AttachmentTagOption[] {
   return mapDictItemOptions(DICT_TYPE_CODE.attachmentCategory, items).map(
     (item, index) => ({
-      color: CATEGORY_TAG_COLORS[index % CATEGORY_TAG_COLORS.length]!,
+      color: resolveDictTagColor(item.color, index),
       label: item.label,
       value: item.value,
     }),
@@ -420,10 +429,7 @@ export function useColumns(
       sortable: true,
       title: $t('resource.attachment.columns.fileName'),
     },
-  ];
-
-  if (showCategoryColumn) {
-    columns.push({
+    {
       align: 'center',
       cellRender: {
         attrs: {
@@ -438,8 +444,9 @@ export function useColumns(
         format: (row) => formatCategoryLabel(row),
       },
       title: $t('resource.attachment.columns.category'),
-    });
-  }
+      visible: showCategoryColumn,
+    },
+  ];
 
   columns.push(
     {
