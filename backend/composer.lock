@@ -4681,16 +4681,16 @@
         },
         {
             "name": "starship-admin/core",
-            "version": "v1.2.7",
+            "version": "v1.3.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/alin40404/starship-core.git",
-                "reference": "51d748223e3fba522f00822a4667ad9843346658"
+                "reference": "f1252e33a03f362cafb9526008a0466f018fc992"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/alin40404/starship-core/zipball/51d748223e3fba522f00822a4667ad9843346658",
-                "reference": "51d748223e3fba522f00822a4667ad9843346658",
+                "url": "https://api.github.com/repos/alin40404/starship-core/zipball/f1252e33a03f362cafb9526008a0466f018fc992",
+                "reference": "f1252e33a03f362cafb9526008a0466f018fc992",
                 "shasum": ""
             },
             "require": {
@@ -4745,7 +4745,7 @@
                 "issues": "https://github.com/alin40404/starship-core/issues",
                 "source": "https://github.com/alin40404/starship-core"
             },
-            "time": "2026-11-27T02:54:20+00:00"
+            "time": "2026-12-30T12:08:04+00:00"
         },
         {
             "name": "starship/generator",

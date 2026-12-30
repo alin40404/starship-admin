@@ -10,6 +10,7 @@ import {
   $t,
   setupI18n as coreSetup,
   loadLocalesMapFromDir,
+  resolveUiFallbackLocale,
 } from '@vben/locales';
 import { preferences } from '@vben/preferences';
 
@@ -64,15 +65,11 @@ function deepMergeMessages(
   return result;
 }
 
-/**
- * 加载应用特有的语言包（壳 + features + src/plugins locales）
- */
-async function loadMessages(lang: SupportedLanguagesType) {
+async function loadAppBucket(lang: string): Promise<Record<string, unknown>> {
   const [shellLocale, featureLocale, pluginLocale] = await Promise.all([
     shellLocalesMap[lang]?.(),
     featureLocalesMap[lang]?.(),
     pluginLocalesMap[lang]?.(),
-    loadThirdPartyMessage(lang),
   ]);
 
   const shellMessages = (shellLocale?.default ?? {}) as Record<string, unknown>;
@@ -88,24 +85,63 @@ async function loadMessages(lang: SupportedLanguagesType) {
   return deepMergeMessages(
     deepMergeMessages(shellMessages, featureMessages),
     pluginMessages,
-  ) as Record<string, string>;
+  );
+}
+
+/**
+ * 加载应用特有的语言包（壳 + features + src/plugins locales），
+ * 若当前语言未内置完整语言包，则先加载 fallback 语言包再合并覆盖。
+ */
+async function loadMessages(lang: SupportedLanguagesType) {
+  const fallbackLang = resolveUiFallbackLocale(
+    lang,
+    Object.keys(shellLocalesMap),
+  );
+
+  if (fallbackLang !== lang) {
+    const [fallbackMsgs, exactMsgs] = await Promise.all([
+      loadAppBucket(fallbackLang),
+      loadAppBucket(lang),
+      loadThirdPartyMessage(lang, fallbackLang),
+    ]);
+    return deepMergeMessages(fallbackMsgs, exactMsgs) as Record<string, string>;
+  }
+
+  const [exactMsgs] = await Promise.all([
+    loadAppBucket(lang),
+    loadThirdPartyMessage(lang, lang),
+  ]);
+  return exactMsgs as Record<string, string>;
 }
 
 /**
  * 加载第三方组件库的语言包
  * @param lang
+ * @param fallbackLang
  */
-async function loadThirdPartyMessage(lang: SupportedLanguagesType) {
-  await Promise.all([loadAntdLocale(lang), loadDayjsLocale(lang)]);
+async function loadThirdPartyMessage(
+  lang: SupportedLanguagesType,
+  fallbackLang: string,
+) {
+  await Promise.all([
+    loadAntdLocale(lang, fallbackLang),
+    loadDayjsLocale(lang, fallbackLang),
+  ]);
 }
 
 /**
  * 加载dayjs的语言包
  * @param lang
+ * @param fallbackLang
  */
-async function loadDayjsLocale(lang: SupportedLanguagesType) {
+async function loadDayjsLocale(
+  lang: SupportedLanguagesType,
+  fallbackLang: string,
+) {
+  const effective =
+    lang === 'zh-CN' || lang === 'en-US' ? lang : fallbackLang;
   let locale;
-  switch (lang) {
+  switch (effective) {
     case 'en-US': {
       locale = await import('dayjs/locale/en');
       break;
@@ -129,9 +165,15 @@ async function loadDayjsLocale(lang: SupportedLanguagesType) {
 /**
  * 加载antd的语言包
  * @param lang
+ * @param fallbackLang
  */
-async function loadAntdLocale(lang: SupportedLanguagesType) {
-  switch (lang) {
+async function loadAntdLocale(
+  lang: SupportedLanguagesType,
+  fallbackLang: string,
+) {
+  const effective =
+    lang === 'zh-CN' || lang === 'en-US' ? lang : fallbackLang;
+  switch (effective) {
     case 'en-US': {
       antdLocale.value = antdEnLocale;
       break;
@@ -139,6 +181,9 @@ async function loadAntdLocale(lang: SupportedLanguagesType) {
     case 'zh-CN': {
       antdLocale.value = antdDefaultLocale;
       break;
+    }
+    default: {
+      antdLocale.value = antdDefaultLocale;
     }
   }
 }
@@ -152,4 +197,12 @@ async function setupI18n(app: App, options: LocaleSetupOptions = {}) {
   });
 }
 
-export { $t, antdLocale, setupI18n };
+/**
+ * 返回前端已内置完整 UI 语言包（shell/langs）的语言码列表，
+ * 用于与后端已启用语言取交集，避免管理端切出残缺页面。
+ */
+function getBuiltinUiLocales(): string[] {
+  return Object.keys(shellLocalesMap);
+}
+
+export { $t, antdLocale, getBuiltinUiLocales, setupI18n };

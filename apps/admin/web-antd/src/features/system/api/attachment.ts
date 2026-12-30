@@ -3,6 +3,9 @@ import type { LaravelPaginate } from './types';
 import { requestClient } from '#/api/request';
 
 export interface AttachmentCategoryOption {
+  color?: null | string;
+  i18n?: Record<string, string> | null;
+  icon?: null | string;
   value: string;
   label: string;
   sort: number;
@@ -52,10 +55,13 @@ export function fetchAttachmentOptionsCategories() {
   );
 }
 
-export function fetchAttachmentPage(params: AttachmentPageQuery) {
+export function fetchAttachmentPage(
+  params: AttachmentPageQuery,
+  options?: { signal?: AbortSignal },
+) {
   return requestClient.get<LaravelPaginate<AttachmentRow>>(
     '/system/attachments',
-    { params },
+    { params, signal: options?.signal },
   );
 }
 

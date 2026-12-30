@@ -315,11 +315,13 @@ function applyDrawerFooterState() {
   if (openMode.value === 'view' || !canWriteRole.value) {
     drawerApi.setState({
       cancelText: $t('system.shared.close'),
+      closeOnClickModal: true,
       showConfirmButton: false,
     });
   } else {
     drawerApi.setState({
       cancelText: undefined,
+      closeOnClickModal: false,
       showConfirmButton: true,
     });
   }
@@ -407,6 +409,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
       menuSearchText.value = '';
       drawerApi.setState({
         cancelText: undefined,
+        closeOnClickModal: false,
         loading: false,
         showConfirmButton: true,
       });

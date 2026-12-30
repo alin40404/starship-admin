@@ -13,6 +13,31 @@ export type ModuleAccessChecker = {
   can: (code: string) => boolean;
 };
 
+const DEFAULT_MODULE_ICON_META: Record<
+  string,
+  { color: string; icon: string }
+> = {
+  generator: { color: '#9333ea', icon: 'lucide:code-2' },
+  member: { color: '#16a34a', icon: 'lucide:users' },
+  system: { color: '#2563eb', icon: 'lucide:settings' },
+};
+
+export function resolveModuleIconMeta(
+  row?: Pick<DevModuleRow, 'icon' | 'icon_color' | 'name'> | null,
+) {
+  const key = row?.name?.toLowerCase() ?? '';
+  const fallback = DEFAULT_MODULE_ICON_META[key] ?? {
+    color: 'hsl(var(--primary))',
+    icon: 'lucide:blocks',
+  };
+  const customIcon = row?.icon?.trim();
+  const customColor = row?.icon_color?.trim();
+  return {
+    color: customColor || fallback.color,
+    icon: customIcon || fallback.icon,
+  };
+}
+
 export function useColumns(
   onActionClick: OnActionClickFn<DevModuleRow>,
   access: ModuleAccessChecker,
@@ -20,16 +45,16 @@ export function useColumns(
   return [
     {
       align: 'left',
-      field: 'name',
-      minWidth: 120,
-      title: $t('dev.modules.columnName'),
+      field: 'title',
+      minWidth: 160,
+      slots: { default: 'moduleTitle' },
+      title: $t('dev.modules.columnTitle'),
     },
     {
       align: 'left',
-      field: 'title',
-      formatter: ({ cellValue }) => cellValue ?? TABLE_CELL_EMPTY,
+      field: 'name',
       minWidth: 120,
-      title: $t('dev.modules.columnTitle'),
+      title: $t('dev.modules.columnName'),
     },
     {
       align: 'center',

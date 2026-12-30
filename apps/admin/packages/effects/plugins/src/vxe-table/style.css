@@ -388,6 +388,20 @@
   width: auto;
 }
 
+.search-reset-icon--spinning {
+  animation: search-reset-spin 0.45s linear infinite;
+}
+
+@keyframes search-reset-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
 /* 筛选按钮右上角徽章 */
 .search-filter-count {
   position: absolute;

@@ -152,7 +152,7 @@ watch(detail, () => {
 const drawerTitle = computed(() =>
   detail.value
     ? $t('dev.plugins.configTitle') +
-      $t('dev.shared.detailTitleSuffix', [detail.value.name])
+      $t('dev.shared.detailTitleSuffix', [detail.value.title || detail.value.name])
     : $t('dev.plugins.configTitle'),
 );
 

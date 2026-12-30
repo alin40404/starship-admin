@@ -3,6 +3,7 @@ import { unmountGlobalLoading } from '@vben/utils';
 
 import { overridesPreferences, preferencesExtension } from './preferences';
 import { initTimezone } from './timezone-init';
+import { initSystemLanguages } from './composables/use-active-languages';
 import { applySiteBranding } from './utils/site-branding';
 import {
   applyAdminApiTimeout,
@@ -60,7 +61,7 @@ async function initApplication() {
   });
 
   if (installed !== false) {
-    await applySiteBranding();
+    await Promise.all([applySiteBranding(), initSystemLanguages()]);
   }
 
   initTimezone();

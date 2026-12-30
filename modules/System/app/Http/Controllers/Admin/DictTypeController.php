@@ -3,23 +3,27 @@
 namespace Modules\System\App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use Starship\Core\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Modules\System\App\Models\DictType;
 use Modules\System\App\Support\AdminRuntimeConfig;
 use Modules\System\App\Support\DictStore;
+use Modules\System\App\Support\SystemI18n;
+use Starship\Core\Support\ApiResponse;
 
 class DictTypeController extends Controller
 {
     /**
-     * 按字典类型 code 返回启用中的下拉选项（value / label / sort）。
+     * 按字典类型 code 返回启用中的下拉选项（value / label / i18n / sort）。
      * 新增字典类型时无需再单独加接口，前端调用 fetchDictOptions(code) 即可。
      */
-    public function options(string $code): JsonResponse
+    public function options(string $code, Request $request): JsonResponse
     {
-        return ApiResponse::success(DictStore::options($code));
+        $preferred = SystemI18n::preferredLocale($request) ?? app()->getLocale();
+
+        return ApiResponse::success(DictStore::options($code, $preferred));
     }
 
     public function index(Request $request): JsonResponse
@@ -30,11 +34,16 @@ class DictTypeController extends Controller
             $keyword = (string) $request->get('keyword');
             $query->where(function ($q) use ($keyword): void {
                 $q->where('name', 'like', '%'.$keyword.'%')
-                    ->orWhere('code', 'like', '%'.$keyword.'%');
+                    ->orWhere('code', 'like', '%'.$keyword.'%')
+                    ->orWhere('i18n', 'like', '%'.$keyword.'%');
             });
         }
         if ($request->filled('name')) {
-            $query->where('name', 'like', '%'.$request->get('name').'%');
+            $name = (string) $request->get('name');
+            $query->where(function ($q) use ($name): void {
+                $q->where('name', 'like', '%'.$name.'%')
+                    ->orWhere('i18n', 'like', '%'.$name.'%');
+            });
         }
         if ($request->filled('code')) {
             $query->where('code', 'like', '%'.$request->get('code').'%');
@@ -65,28 +74,34 @@ class DictTypeController extends Controller
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
+            'name' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'i18n' => ['sometimes', 'nullable', 'array'],
             'code' => ['required', 'string', 'max:100', Rule::unique(DictType::class, 'code')],
             'status' => ['sometimes', 'integer', 'in:0,1'],
             'remark' => ['nullable', 'string', 'max:255'],
         ]);
 
+        $data = $this->normalizeNameAndI18n($data, false);
+
         $type = DictType::query()->create($data);
 
         DictStore::forget($type->code);
 
-        return ApiResponse::success($type, __('system::messages.created'));
+        return ApiResponse::success($type->fresh(), __('system::messages.created'));
     }
 
     public function update(Request $request, int $id): JsonResponse
     {
         $type = DictType::query()->findOrFail($id);
         $data = $request->validate([
-            'name' => ['sometimes', 'string', 'max:100'],
+            'name' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'i18n' => ['sometimes', 'nullable', 'array'],
             'code' => ['sometimes', 'string', 'max:100', Rule::unique(DictType::class, 'code')->ignore($type->id)],
             'status' => ['sometimes', 'integer', 'in:0,1'],
             'remark' => ['nullable', 'string', 'max:255'],
         ]);
+
+        $data = $this->normalizeNameAndI18n($data, true, $type);
 
         $previousCode = $type->code;
         $type->update($data);
@@ -103,5 +118,53 @@ class DictTypeController extends Controller
         $type->delete();
 
         return ApiResponse::success(null, __('system::messages.deleted'));
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function normalizeNameAndI18n(array $data, bool $partial, ?DictType $existing = null): array
+    {
+        $defaultCode = SystemI18n::defaultCode(false);
+        $hasI18n = array_key_exists('i18n', $data);
+        $hasName = array_key_exists('name', $data);
+
+        if ($hasI18n) {
+            $clean = SystemI18n::normalizeAndValidate(
+                is_array($data['i18n']) ? $data['i18n'] : [],
+                'i18n',
+                100,
+                true,
+            );
+            $flatName = $hasName ? trim((string) ($data['name'] ?? '')) : '';
+            if ($clean === [] && $flatName !== '') {
+                $clean[$defaultCode] = $flatName;
+            }
+            if ($clean === []) {
+                throw ValidationException::withMessages([
+                    'i18n' => [__('system::messages.i18n_at_least_one')],
+                ]);
+            }
+            $data['i18n'] = $clean;
+            $data['name'] = SystemI18n::resolve($clean, $defaultCode);
+        } elseif ($hasName) {
+            $flatName = trim((string) ($data['name'] ?? ''));
+            if ($flatName === '') {
+                throw ValidationException::withMessages([
+                    'name' => [__('system::messages.i18n_at_least_one')],
+                ]);
+            }
+            $data['name'] = $flatName;
+            $existingMap = is_array($existing?->i18n) ? $existing->i18n : [];
+            $existingMap[$defaultCode] = $flatName;
+            $data['i18n'] = $existingMap;
+        } elseif (! $partial) {
+            throw ValidationException::withMessages([
+                'i18n' => [__('system::messages.i18n_at_least_one')],
+            ]);
+        }
+
+        return $data;
     }
 }

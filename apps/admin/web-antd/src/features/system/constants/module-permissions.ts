@@ -15,7 +15,7 @@ export type ModulePermissionCode =
 
 export function getModuleStatusTagOptions() {
   return [
-    { color: 'error', label: $t('dev.shared.disable'), value: false },
-    { color: 'success', label: $t('dev.shared.enable'), value: true },
+    { color: 'error', label: $t('dev.modules.statusDisabled'), value: false },
+    { color: 'success', label: $t('dev.modules.statusEnabled'), value: true },
   ] as const;
 }

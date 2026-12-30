@@ -5,6 +5,16 @@
   "version": "1.1.0",
   "type": "frontend",
   "description": "深色企业官网主题：全幅科技感 Hero、半透明导航与青色强调色（Blade）",
+  "i18n": {
+    "title": {
+      "zh-CN": "企业主题",
+      "en-US": "Corporate Theme"
+    },
+    "description": {
+      "zh-CN": "深色企业官网主题：全幅科技感 Hero、半透明导航与青色强调色（Blade）",
+      "en-US": "Dark corporate website theme with full-bleed tech hero, translucent navbar, and cyan accents (Blade)"
+    }
+  },
   "author": "Starship Admin",
   "cover": "cover.svg",
   "require": {

@@ -8,7 +8,7 @@
                 height="28"
                 alt=""
             >
-            <span>Starship</span>
+            <span>{{ ($siteBranding['name'] ?? '') ?: ($theme['title'] ?? 'Starship') }}</span>
         </a>
 
         <ul class="site-nav">
@@ -27,17 +27,46 @@
         </ul>
 
         <div class="site-header__actions">
-            <div class="site-locale" aria-label="Language">
-                @foreach (config('system.locales', []) as $i => $locale)
-                    @if ($i > 0)
-                        <span class="site-locale__sep">/</span>
-                    @endif
-                    <a
-                        href="{{ route('system.locale', ['locale' => $locale]) }}"
-                        @class(['is-active' => app()->getLocale() === $locale])
-                    >{{ __('theme::ui.locale_'.$locale) }}</a>
-                @endforeach
-            </div>
+            @php
+                $navLanguages = isset($portalLanguages) && is_array($portalLanguages) && count($portalLanguages) > 0
+                    ? $portalLanguages
+                    : (class_exists(\Modules\System\App\Support\SystemI18n::class)
+                        ? \Modules\System\App\Support\SystemI18n::portalLanguages()->values()->all()
+                        : []);
+                $activeLangCode = $currentLanguage['code'] ?? str_replace('_', '-', app()->getLocale());
+                $activeLang = collect($navLanguages)->firstWhere('code', $activeLangCode) ?? ($navLanguages[0] ?? null);
+            @endphp
+            @if (count($navLanguages) > 2)
+                <div class="site-locale site-locale--dropdown" aria-label="Language">
+                    <details class="site-locale-dropdown">
+                        <summary class="site-locale-dropdown__trigger">
+                            <span>{{ $activeLang['native_name'] ?? $activeLangCode }}</span>
+                            <span class="site-locale-dropdown__caret" aria-hidden="true">▾</span>
+                        </summary>
+                        <div class="site-locale-dropdown__menu" role="menu">
+                            @foreach ($navLanguages as $lang)
+                                <a
+                                    href="{{ route('system.locale', ['locale' => $lang['code']]) }}"
+                                    role="menuitem"
+                                    @class(['is-active' => $activeLangCode === ($lang['code'] ?? '')])
+                                >{{ $lang['native_name'] ?? $lang['code'] }}</a>
+                            @endforeach
+                        </div>
+                    </details>
+                </div>
+            @elseif (count($navLanguages) > 0)
+                <div class="site-locale" aria-label="Language">
+                    @foreach ($navLanguages as $i => $lang)
+                        @if ($i > 0)
+                            <span class="site-locale__sep">/</span>
+                        @endif
+                        <a
+                            href="{{ route('system.locale', ['locale' => $lang['code']]) }}"
+                            @class(['is-active' => $activeLangCode === ($lang['code'] ?? '')])
+                        >{{ $lang['native_name'] ?? $lang['code'] }}</a>
+                    @endforeach
+                </div>
+            @endif
 
             @auth('member')
                 <a

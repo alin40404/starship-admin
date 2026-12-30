@@ -14,6 +14,6 @@ Route::middleware('web')->group(function () {
     Route::get('/', [HomeController::class, 'index'])->name('frontend.home');
 
     Route::get('/locale/{locale}', LocaleController::class)
-        ->where('locale', implode('|', config('system.locales', ['zh_CN', 'en'])))
+        ->where('locale', '[A-Za-z0-9_-]+')
         ->name('system.locale');
 });

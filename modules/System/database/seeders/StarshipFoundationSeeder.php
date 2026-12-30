@@ -38,6 +38,7 @@ class StarshipFoundationSeeder extends Seeder
             CategorySeeder::class,
             ConfigSeeder::class,
             AreaSeeder::class,
+            LanguageSeeder::class,
         ]);
 
         $this->syncSuperAdminMenus();

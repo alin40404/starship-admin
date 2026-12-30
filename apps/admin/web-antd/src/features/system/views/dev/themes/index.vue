@@ -1,11 +1,12 @@
 <script lang="ts" setup>
 import type { ThemeRow } from '#/features/system/api/dev-theme';
 
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { Page } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/icons';
+import { preferences } from '@vben/preferences';
 
 import { Button, Input, message, Modal, Spin } from 'ant-design-vue';
 
@@ -26,6 +27,9 @@ import FlowView from './modules/flow-view.vue';
 
 const detailDrawerRef = ref<InstanceType<typeof DetailDrawer>>();
 const loading = ref(false);
+const refreshing = ref(false);
+const busyActions = ref<Record<string, string>>({});
+let spinTimer: ReturnType<typeof setTimeout> | null = null;
 const keyword = ref('');
 const allRows = ref<ThemeRow[]>([]);
 
@@ -49,6 +53,7 @@ const filteredRows = computed(() => {
       row.name,
       row.description ?? '',
       row.type,
+      row.type_label ?? '',
     ]
       .join(' ')
       .toLowerCase();
@@ -57,21 +62,54 @@ const filteredRows = computed(() => {
 });
 
 async function reload() {
+  if (spinTimer) {
+    clearTimeout(spinTimer);
+    spinTimer = null;
+  }
+  const startedAt = Date.now();
   loading.value = true;
+  refreshing.value = true;
   try {
     allRows.value = await fetchThemes();
   } finally {
     loading.value = false;
+    const remain = Math.max(0, 320 - (Date.now() - startedAt));
+    if (remain > 0) {
+      spinTimer = setTimeout(() => {
+        refreshing.value = false;
+        spinTimer = null;
+      }, remain);
+    } else {
+      refreshing.value = false;
+    }
   }
 }
 
 async function runAction(
+  slug: string,
+  code: string,
   action: () => Promise<unknown>,
   successMessage: string,
+  options?: { closeDetailSlug?: string; refreshDetailSlug?: string },
 ) {
-  await action();
-  message.success(successMessage);
-  await reload();
+  if (busyActions.value[slug]) {
+    return;
+  }
+  busyActions.value = { ...busyActions.value, [slug]: code };
+  try {
+    await action();
+    message.success(successMessage);
+    await reload();
+    if (options?.closeDetailSlug) {
+      detailDrawerRef.value?.closeIfOpen(options.closeDetailSlug);
+    } else if (options?.refreshDetailSlug) {
+      await detailDrawerRef.value?.refreshIfOpen(options.refreshDetailSlug);
+    }
+  } finally {
+    const next = { ...busyActions.value };
+    delete next[slug];
+    busyActions.value = next;
+  }
 }
 
 function confirmAction(
@@ -82,6 +120,8 @@ function confirmAction(
   Modal.confirm({
     title,
     content,
+    maskStyle: { backdropFilter: 'blur(6px)' },
+    zIndex: 2500,
     okText: $t('common.confirm'),
     cancelText: $t('common.cancel'),
     onOk,
@@ -96,16 +136,22 @@ function onAction(code: string, row: ThemeRow) {
 
   if (code === 'install') {
     void runAction(
+      row.slug,
+      'install',
       () => installTheme(row.slug),
       $t('dev.shared.installSuccess'),
+      { refreshDetailSlug: row.slug },
     );
     return;
   }
 
   if (code === 'enable') {
     void runAction(
+      row.slug,
+      'enable',
       () => enableTheme(row.slug),
       $t('dev.themes.enabledSuccess'),
+      { refreshDetailSlug: row.slug },
     );
     return;
   }
@@ -116,8 +162,11 @@ function onAction(code: string, row: ThemeRow) {
       $t('dev.themes.switchConfirm', [row.title]),
       async () => {
         await runAction(
+          row.slug,
+          'switch',
           () => switchTheme(row.slug, row.type),
           $t('dev.themes.switchedSuccess'),
+          { refreshDetailSlug: row.slug },
         );
       },
     );
@@ -130,8 +179,11 @@ function onAction(code: string, row: ThemeRow) {
       $t('dev.themes.disableConfirm', [row.title]),
       async () => {
         await runAction(
+          row.slug,
+          'disable',
           () => disableTheme(row.slug),
           $t('dev.themes.disabledSuccess'),
+          { refreshDetailSlug: row.slug },
         );
       },
     );
@@ -144,8 +196,11 @@ function onAction(code: string, row: ThemeRow) {
       $t('dev.themes.uninstallConfirm', [row.title]),
       async () => {
         await runAction(
+          row.slug,
+          'uninstall',
           () => uninstallTheme(row.slug),
           $t('dev.shared.uninstallSuccess'),
+          { refreshDetailSlug: row.slug },
         );
       },
     );
@@ -153,15 +208,12 @@ function onAction(code: string, row: ThemeRow) {
   }
 
   if (code === 'delete') {
-    confirmAction(
-      $t('dev.themes.deleteTitle'),
-      $t('dev.themes.deleteConfirm', [row.title]),
-      async () => {
-        await runAction(
-          () => deleteTheme(row.slug),
-          $t('dev.themes.deleteSuccess'),
-        );
-      },
+    void runAction(
+      row.slug,
+      'delete',
+      () => deleteTheme(row.slug),
+      $t('dev.themes.deleteSuccess'),
+      { closeDetailSlug: row.slug },
     );
   }
 }
@@ -169,12 +221,32 @@ function onAction(code: string, row: ThemeRow) {
 onMounted(() => {
   void reload();
 });
+
+onBeforeUnmount(() => {
+  if (spinTimer) {
+    clearTimeout(spinTimer);
+    spinTimer = null;
+  }
+});
+
+watch(
+  () => preferences.app.locale,
+  () => {
+    void reload();
+    void detailDrawerRef.value?.refreshIfOpen();
+  },
+);
 </script>
 
 <template>
   <Page auto-content-height>
     <div class="flex h-full min-h-0 flex-col">
-      <DetailDrawer ref="detailDrawerRef" />
+      <DetailDrawer
+        ref="detailDrawerRef"
+        :access="themeAccess"
+        :busy-actions="busyActions"
+        @action="onAction"
+      />
 
       <div
         class="bg-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border"
@@ -200,8 +272,12 @@ onMounted(() => {
               {{ $t('dev.themes.totalCount', [allRows.length]) }}
             </span>
           </div>
-          <Button :loading="loading" @click="reload">
-            <IconifyIcon class="size-4" icon="lucide:refresh-cw" />
+          <Button class="refresh-btn" :disabled="loading" @click="reload">
+            <IconifyIcon
+              class="size-4 shrink-0"
+              :class="{ 'refresh-icon--spinning': refreshing }"
+              icon="lucide:refresh-cw"
+            />
             {{ $t('common.refresh') }}
           </Button>
         </div>
@@ -215,6 +291,7 @@ onMounted(() => {
           </div>
           <FlowView
             :access="themeAccess"
+            :busy-actions="busyActions"
             :loading="loading && allRows.length === 0"
             :rows="filteredRows"
             @action="onAction"
@@ -255,5 +332,26 @@ onMounted(() => {
   font-size: 0.875rem;
   line-height: 1.5;
   white-space: nowrap;
+}
+
+.refresh-btn {
+  display: inline-flex;
+  gap: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.refresh-icon--spinning {
+  animation: refresh-spin 0.32s linear infinite;
+}
+
+@keyframes refresh-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(180deg);
+  }
 }
 </style>

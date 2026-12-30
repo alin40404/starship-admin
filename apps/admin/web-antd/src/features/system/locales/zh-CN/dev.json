@@ -53,7 +53,11 @@
     "devOnlyTag": "仅开发",
     "devOnlyUnavailableTag": "生产不可用",
     "devOnlyTooltipDev": "此模块仅可在开发环境（local / development）使用",
-    "devOnlyTooltipProd": "当前为生产环境，此模块功能已禁用"
+    "devOnlyTooltipProd": "当前为生产环境，此模块功能已禁用",
+    "techInfo": "技术与运行信息",
+    "rawManifest": "原始清单",
+    "copyJson": "复制 JSON",
+    "copied": "已复制"
   },
   "codegen": {
     "entity": "代码生成配置",
@@ -124,6 +128,10 @@
     "batchDisableConfirm": "确定禁用选中的 {0} 个插件吗？",
     "batchUninstall": "批量卸载",
     "batchUninstallConfirm": "确定卸载选中的 {0} 个插件吗？卸载后保留配置数据。",
+    "delete": "删除",
+    "deleteTitle": "删除插件",
+    "deleteConfirm": "确定删除插件【{0}】吗？将移除 plugins 目录下的文件，且不可恢复。",
+    "deleteSuccess": "插件已删除",
     "batchNoEligible": "所选插件均不符合该操作条件",
     "batchPartial": "成功 {0} 个，失败 {1} 个",
     "enabledSuccess": "已启用",
@@ -139,7 +147,9 @@
     "columnTitle": "模块名称",
     "detailTitle": "模块详情",
     "toggleStatusHint": "修改启用状态会写入 module.json，需重启 PHP 服务后生效。",
-    "devOnlyColumn": "环境"
+    "devOnlyColumn": "环境",
+    "statusEnabled": "已启用",
+    "statusDisabled": "已禁用"
   },
   "themes": {
     "entity": "主题",
@@ -169,7 +179,7 @@
     "uninstallConfirm": "确定卸载主题【{0}】吗？仅取消安装状态，不删除 themes 目录文件。卸载后可再删除。",
     "delete": "删除",
     "deleteTitle": "删除主题",
-    "deleteConfirm": "确定删除主题【{0}】吗？将移除 themes 目录下的文件，且不可恢复。仅未安装主题可删。",
+    "deleteConfirm": "确定删除主题【{0}】吗？将移除 themes 目录下的文件，且不可恢复。",
     "deleteSuccess": "主题已删除",
     "batchInstall": "批量安装",
     "batchInstallConfirm": "确定安装选中的 {0} 个主题吗？",

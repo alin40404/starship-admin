@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, toRaw, unref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, toRaw, unref, watch } from 'vue';
 
 import { Filter, RotateCcw } from '@vben-core/icons';
 import { useSimpleLocale } from '@vben-core/composables';
@@ -85,19 +85,47 @@ async function handleSubmit(e: Event) {
   await props.handleSubmit?.(values);
 }
 
+const resetSpinning = ref(false);
+let resetSpinTimer: ReturnType<typeof setTimeout> | null = null;
+
 async function handleReset(e: Event) {
   e?.preventDefault();
   e?.stopPropagation();
+  if (resetSpinTimer) {
+    clearTimeout(resetSpinTimer);
+    resetSpinTimer = null;
+  }
+  const startedAt = Date.now();
+  resetSpinning.value = true;
   const props = unref(rootProps);
 
   const values = toRaw(await props.formApi?.getValues()) ?? {};
 
-  if (isFunction(props.handleReset)) {
-    await props.handleReset?.(values);
-  } else {
-    form.resetForm();
+  try {
+    if (isFunction(props.handleReset)) {
+      await props.handleReset?.(values);
+    } else {
+      form.resetForm();
+    }
+  } finally {
+    const remain = Math.max(0, 450 - (Date.now() - startedAt));
+    if (remain > 0) {
+      resetSpinTimer = setTimeout(() => {
+        resetSpinning.value = false;
+        resetSpinTimer = null;
+      }, remain);
+    } else {
+      resetSpinning.value = false;
+    }
   }
 }
+
+onBeforeUnmount(() => {
+  if (resetSpinTimer) {
+    clearTimeout(resetSpinTimer);
+    resetSpinTimer = null;
+  }
+});
 
 function handleFilterClick(e: Event) {
   e?.preventDefault();
@@ -223,7 +251,10 @@ defineExpose({
       @click="handleReset"
     >
       <template v-if="showActionIcons" #icon>
-        <RotateCcw class="size-4" />
+        <RotateCcw
+          class="size-4"
+          :class="{ 'search-reset-icon--spinning': resetSpinning }"
+        />
       </template>
       {{ resetButtonOptions.content }}
     </component>
@@ -255,3 +286,19 @@ defineExpose({
     <slot name="expand-after"></slot>
   </div>
 </template>
+
+<style scoped>
+.search-reset-icon--spinning {
+  animation: search-reset-spin 0.45s linear infinite;
+}
+
+@keyframes search-reset-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(-360deg);
+  }
+}
+</style>

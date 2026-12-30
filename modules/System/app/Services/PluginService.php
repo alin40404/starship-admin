@@ -2,8 +2,12 @@
 
 namespace Modules\System\App\Services;
 
+use Illuminate\Support\Facades\File;
+use Modules\System\App\Support\SystemI18n;
 use Starship\Core\Event\EventDispatcherInterface;
 use Starship\Core\Events\PluginDescriptionResolving;
+use Starship\Core\Models\Plugin as PluginModel;
+use Starship\Core\Models\PluginConfig;
 use Starship\Core\Plugin\Plugin;
 use Starship\Core\Plugin\PluginConfigRepository;
 use Starship\Core\Plugin\PluginLifecycle;
@@ -45,7 +49,6 @@ class PluginService
         return array_merge($this->formatPlugin($plugin), [
             'manifest' => $plugin->manifest(),
             'manifest_path' => $this->relativeManifestPath($plugin->manifestPath()),
-            'pages' => $plugin->pages(),
             'config' => $this->pluginConfigRepository->all($slug, masked: true),
             'config_schema' => $this->pluginConfigRepository->schema($slug),
             'frontend' => $plugin->frontend(),
@@ -100,6 +103,63 @@ class PluginService
         return $this->formatPlugin($plugin);
     }
 
+    public function delete(string $slug): void
+    {
+        if (method_exists($this->pluginLifecycle, 'delete')) {
+            $this->pluginLifecycle->delete($slug);
+
+            return;
+        }
+
+        // 兼容尚未升级 starship-admin/core 的应用（如 vanzbon-prm）
+        $plugin = $this->requirePlugin($slug);
+        $slug = $plugin->slug();
+
+        $protected = array_map(
+            static fn ($s) => strtolower((string) $s),
+            is_array(config('starship.protected_plugins'))
+                ? config('starship.protected_plugins')
+                : [],
+        );
+        if (in_array(strtolower($slug), $protected, true)) {
+            throw new \InvalidArgumentException("受保护插件不可删除：{$slug}");
+        }
+
+        $record = PluginModel::query()->where('slug', $slug)->first();
+        if ($record !== null && (int) $record->status !== Plugin::STATUS_DISCOVERED) {
+            throw new \InvalidArgumentException("请先卸载插件后再删除：{$slug}");
+        }
+
+        $publicRoot = public_path('plugins'.DIRECTORY_SEPARATOR.$slug);
+        if (file_exists($publicRoot) || is_link($publicRoot)) {
+            $assets = $publicRoot.DIRECTORY_SEPARATOR.'assets';
+            if (is_link($assets)) {
+                File::delete($assets);
+            } elseif (PHP_OS_FAMILY === 'Windows' && is_dir($assets)) {
+                exec(sprintf('cmd /c rmdir %s', escapeshellarg($assets)));
+            } elseif (File::isDirectory($assets)) {
+                File::deleteDirectory($assets);
+            }
+
+            if (is_link($publicRoot)) {
+                File::delete($publicRoot);
+            } elseif (File::isDirectory($publicRoot)) {
+                File::deleteDirectory($publicRoot);
+            }
+        }
+
+        $directory = $plugin->directory();
+        if (File::isDirectory($directory)) {
+            File::deleteDirectory($directory);
+        }
+
+        PluginConfig::query()->where('plugin_slug', $slug)->delete();
+
+        if ($record !== null) {
+            $record->delete();
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -121,15 +181,52 @@ class PluginService
         return $this->pluginConfigRepository->save($slug, $values);
     }
 
-    protected function resolveDescription(Plugin $plugin): ?string
+    protected function resolveDescription(Plugin $plugin, ?string $preferred = null): ?string
     {
+        $localizedBase = SystemI18n::resolveManifestField(
+            $plugin->manifest(),
+            'description',
+            $plugin->description() ?? '',
+            $preferred,
+        );
+
         /** @var PluginDescriptionResolving $event */
         $event = $this->events->dispatch(new PluginDescriptionResolving(
             $plugin,
-            $plugin->description(),
+            $localizedBase !== '' ? $localizedBase : null,
         ));
 
         return $event->description;
+    }
+
+    /**
+     * 结合 manifest.pages[].i18n 本地化插件配置页签标题。
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function localizedPages(Plugin $plugin, string $preferred): array
+    {
+        $rawPages = $plugin->manifest()['pages'] ?? [];
+        $i18nByKey = [];
+        if (is_array($rawPages)) {
+            foreach ($rawPages as $rawPage) {
+                if (is_array($rawPage) && isset($rawPage['key']) && is_string($rawPage['key']) && isset($rawPage['i18n']) && is_array($rawPage['i18n'])) {
+                    $i18nByKey[$rawPage['key']] = $rawPage['i18n'];
+                }
+            }
+        }
+
+        return array_map(static function (array $page) use ($i18nByKey, $preferred): array {
+            $key = (string) ($page['key'] ?? '');
+            if ($key !== '' && isset($i18nByKey[$key])) {
+                $resolved = SystemI18n::resolve($i18nByKey[$key], $preferred);
+                if ($resolved !== '') {
+                    $page['title'] = $resolved;
+                }
+            }
+
+            return $page;
+        }, $plugin->pages());
     }
 
     protected function requirePlugin(string $slug): Plugin
@@ -147,25 +244,48 @@ class PluginService
      */
     protected function formatPlugin(Plugin $plugin): array
     {
+        $manifest = $plugin->manifest();
+        $preferred = SystemI18n::preferredLocale(request()) ?? app()->getLocale();
+        $status = $plugin->status();
+        $statusKey = 'system::messages.plugin_status.'.$status;
+        $translatedStatus = __($statusKey);
+        $statusLabel = $translatedStatus !== $statusKey ? (string) $translatedStatus : $plugin->statusLabel();
+
+        $protected = array_map(
+            static fn ($s) => strtolower((string) $s),
+            is_array(config('starship.protected_plugins'))
+                ? config('starship.protected_plugins')
+                : [],
+        );
+
+        $titleMap = SystemI18n::extractManifestFieldMap($manifest, 'title', $plugin->title());
+        $descriptionMap = SystemI18n::extractManifestFieldMap($manifest, 'description', $plugin->description() ?? '');
+
         return [
             'name' => $plugin->name(),
             'slug' => $plugin->slug(),
-            'title' => $plugin->title(),
+            'title' => SystemI18n::resolveManifestField($manifest, 'title', $plugin->title(), $preferred),
             'type' => $plugin->type(),
             'type_label' => $plugin->typeLabel(),
             'version' => $plugin->version(),
-            'description' => $this->resolveDescription($plugin),
+            'description' => $this->resolveDescription($plugin, $preferred),
+            'i18n' => [
+                'title' => $titleMap,
+                'description' => $descriptionMap,
+            ],
             'author' => $plugin->author(),
             'directory' => $plugin->directoryName(),
             'namespace' => $plugin->namespace(),
-            'status' => $plugin->status(),
-            'status_label' => $plugin->statusLabel(),
+            'status' => $status,
+            'status_label' => $statusLabel,
             'enabled' => $plugin->isEnabled(),
             'installed' => $plugin->isInstalled(),
+            'deletable' => $status === Plugin::STATUS_DISCOVERED
+                && ! in_array(strtolower($plugin->slug()), $protected, true),
             'has_config' => $plugin->configPath() !== null,
             'providers' => $plugin->providers(),
             'providers_count' => count($plugin->providers()),
-            'pages' => $plugin->pages(),
+            'pages' => $this->localizedPages($plugin, $preferred),
             'frontend' => $plugin->frontend(),
             'cover' => $plugin->coverRelativePath(),
             'cover_url' => $plugin->coverAbsolutePath() !== null
@@ -189,9 +309,14 @@ class PluginService
 
     protected function relativeManifestPath(string $manifestPath): string
     {
-        $root = dirname(base_path());
+        $root = rtrim(str_replace('\\', '/', dirname(base_path())), '/').'/';
+        $normalized = str_replace('\\', '/', $manifestPath);
 
-        return str_replace('\\', '/', str_replace($root.DIRECTORY_SEPARATOR, '', $manifestPath));
+        if (stripos($normalized, $root) === 0) {
+            return substr($normalized, strlen($root));
+        }
+
+        return $normalized;
     }
 
     /**

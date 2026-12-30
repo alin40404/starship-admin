@@ -1,7 +1,15 @@
 {
     "name": "system",
     "title": "系统管理",
-    "version": "0.1.0",
+    "i18n": {
+        "title": {
+            "zh-CN": "系统管理",
+            "en-US": "System Management"
+        }
+    },
+    "version": "1.0.0",
+    "icon": "lucide:settings",
+    "icon_color": "#2563eb",
     "enabled": true,
     "providers": [
         "Modules\\System\\App\\Providers\\SystemServiceProvider"

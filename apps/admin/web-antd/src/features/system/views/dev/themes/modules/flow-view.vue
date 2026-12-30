@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { ThemeRow } from '#/features/system/api/dev-theme';
 
-import { Tag } from 'ant-design-vue';
+import { Button, Popconfirm, Tag } from 'ant-design-vue';
 
 import {
   getThemeStatusLabel,
@@ -19,6 +19,7 @@ export type ThemeAccessChecker = {
 
 const props = defineProps<{
   access: ThemeAccessChecker;
+  busyActions?: Record<string, string>;
   loading?: boolean;
   rows: ThemeRow[];
 }>();
@@ -76,6 +77,16 @@ function canSwitch(row: ThemeRow) {
     !row.is_active
   );
 }
+
+function isActionLoading(row: ThemeRow, code: string) {
+  return props.busyActions?.[row.slug] === code;
+}
+
+function isCardBusyOther(row: ThemeRow, code: string) {
+  return Boolean(
+    props.busyActions?.[row.slug] && props.busyActions[row.slug] !== code,
+  );
+}
 </script>
 
 <template>
@@ -109,71 +120,105 @@ function canSwitch(row: ThemeRow) {
 
         <div class="theme-card__body">
           <div class="theme-card__title-row">
-            <h3 class="theme-card__title" :title="row.title">{{ row.title }}</h3>
+            <h3
+              class="theme-card__title"
+              :title="row.title"
+              @click="emit('action', 'detail', row)"
+            >
+              {{ row.title }}
+            </h3>
             <Tag :color="getThemeStatusTagColor(row.status)" class="!m-0 shrink-0">
               {{ getThemeStatusLabel(row.status) }}
             </Tag>
           </div>
-          <p class="theme-card__meta">
-            <span>{{ row.slug }}</span>
-            <span>·</span>
-            <span>{{ row.type }}</span>
-            <span>·</span>
-            <span>v{{ row.version }}</span>
-          </p>
-          <p class="theme-card__desc">
+          <p class="theme-card__desc" :title="row.description || undefined">
             {{ row.description || $t('dev.themes.noDescription') }}
           </p>
 
-          <div class="theme-card__actions">
-            <button
-              v-if="canInstall(row)"
-              class="theme-card__btn theme-card__btn--primary"
-              type="button"
-              @click="emit('action', 'install', row)"
-            >
-              {{ $t('dev.shared.install') }}
-            </button>
-            <button
-              v-if="canEnable(row)"
-              class="theme-card__btn theme-card__btn--success"
-              type="button"
-              @click="emit('action', 'enable', row)"
-            >
-              {{ $t('dev.shared.enable') }}
-            </button>
-            <button
-              v-if="canSwitch(row)"
-              class="theme-card__btn theme-card__btn--primary"
-              type="button"
-              @click="emit('action', 'switch', row)"
-            >
-              {{ $t('dev.themes.switch') }}
-            </button>
-            <button
-              v-if="canDisable(row)"
-              class="theme-card__btn theme-card__btn--warning"
-              type="button"
-              @click="emit('action', 'disable', row)"
-            >
-              {{ $t('dev.shared.disable') }}
-            </button>
-            <button
-              v-if="canUninstall(row)"
-              class="theme-card__btn theme-card__btn--danger"
-              type="button"
-              @click="emit('action', 'uninstall', row)"
-            >
-              {{ $t('dev.shared.uninstall') }}
-            </button>
-            <button
-              v-if="canDelete(row)"
-              class="theme-card__btn theme-card__btn--danger"
-              type="button"
-              @click="emit('action', 'delete', row)"
-            >
-              {{ $t('dev.themes.delete') }}
-            </button>
+          <div class="theme-card__footer">
+            <Tag class="theme-card__version-tag">v{{ row.version }}</Tag>
+            <div class="theme-card__actions">
+              <Button
+                v-if="canInstall(row)"
+                class="theme-card__btn"
+                :disabled="isCardBusyOther(row, 'install')"
+                :loading="isActionLoading(row, 'install')"
+                size="small"
+                type="primary"
+                @click="emit('action', 'install', row)"
+              >
+                {{ $t('dev.shared.install') }}
+              </Button>
+              <Button
+                v-if="canEnable(row)"
+                class="theme-card__btn theme-card__btn--success"
+                :disabled="isCardBusyOther(row, 'enable')"
+                :loading="isActionLoading(row, 'enable')"
+                size="small"
+                type="primary"
+                @click="emit('action', 'enable', row)"
+              >
+                {{ $t('dev.shared.enable') }}
+              </Button>
+              <Button
+                v-if="canSwitch(row)"
+                class="theme-card__btn"
+                :disabled="isCardBusyOther(row, 'switch')"
+                :loading="isActionLoading(row, 'switch')"
+                size="small"
+                type="primary"
+                @click="emit('action', 'switch', row)"
+              >
+                {{ $t('dev.themes.switch') }}
+              </Button>
+              <Button
+                v-if="canDisable(row)"
+                class="theme-card__btn theme-card__btn--warning"
+                :disabled="isCardBusyOther(row, 'disable')"
+                :loading="isActionLoading(row, 'disable')"
+                size="small"
+                type="primary"
+                @click="emit('action', 'disable', row)"
+              >
+                {{ $t('dev.shared.disable') }}
+              </Button>
+              <Button
+                v-if="canUninstall(row)"
+                class="theme-card__btn"
+                danger
+                :disabled="isCardBusyOther(row, 'uninstall')"
+                :loading="isActionLoading(row, 'uninstall')"
+                size="small"
+                @click="emit('action', 'uninstall', row)"
+              >
+                {{ $t('dev.shared.uninstall') }}
+              </Button>
+              <Popconfirm
+                v-if="canDelete(row)"
+                :cancel-text="$t('common.cancel')"
+                :description="$t('dev.themes.deleteConfirm', [row.title])"
+                :disabled="
+                  isCardBusyOther(row, 'delete') ||
+                  isActionLoading(row, 'delete')
+                "
+                :ok-text="$t('common.delete')"
+                ok-type="danger"
+                :overlay-style="{ maxWidth: '300px' }"
+                placement="topRight"
+                :title="$t('dev.themes.deleteTitle')"
+                @confirm="emit('action', 'delete', row)"
+              >
+                <Button
+                  class="theme-card__btn"
+                  danger
+                  :disabled="isCardBusyOther(row, 'delete')"
+                  :loading="isActionLoading(row, 'delete')"
+                  size="small"
+                >
+                  {{ $t('dev.themes.delete') }}
+                </Button>
+              </Popconfirm>
+            </div>
           </div>
         </div>
       </article>
@@ -209,7 +254,7 @@ function canSwitch(row: ThemeRow) {
   flex-direction: column;
   overflow: hidden;
   border: 1px solid hsl(var(--border));
-  border-radius: 12px;
+  border-radius: calc(var(--radius) + 2px);
   background: hsl(var(--card));
   transition:
     border-color 0.2s ease,
@@ -274,7 +319,7 @@ function canSwitch(row: ThemeRow) {
   border-radius: 999px;
   background: hsl(142 71% 35%);
   color: #fff;
-  font-size: 12px;
+  font-size: var(--admin-font-search-sm, calc(var(--font-size-base, 16px) * 12 / 16));
   font-weight: 600;
   line-height: 1.5;
   letter-spacing: 0.02em;
@@ -291,12 +336,14 @@ function canSwitch(row: ThemeRow) {
 .theme-card__title-row {
   display: flex;
   gap: 8px;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
 }
 
 .theme-card__title {
   margin: 0;
+  min-width: 0;
+  flex: 1;
   overflow: hidden;
   color: hsl(var(--foreground));
   font-size: 1rem;
@@ -304,92 +351,106 @@ function canSwitch(row: ThemeRow) {
   line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: pointer;
 }
 
-.theme-card__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  color: hsl(var(--muted-foreground));
-  font-size: 12px;
+.theme-card__title:hover {
+  color: hsl(var(--primary));
 }
 
 .theme-card__desc {
   display: -webkit-box;
   flex: 1;
+  min-height: 39px;
   margin: 0;
   overflow: hidden;
   color: hsl(var(--muted-foreground));
-  font-size: 13px;
+  font-size: var(--admin-font-control, calc(var(--font-size-base, 16px) * 13 / 16));
   line-height: 1.5;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+.theme-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.theme-card__version-tag.ant-tag {
+  margin: 0 !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: var(--admin-font-search-xs, calc(var(--font-size-base, 16px) * 11 / 16)) !important;
+  line-height: 1.5;
 }
 
 .theme-card__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 4px;
+  justify-content: flex-end;
+  margin-top: 0;
 }
 
-.theme-card__btn {
-  padding: 4px 10px;
-  border: 1px solid hsl(var(--border));
+.theme-card__btn.ant-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  min-height: 26px;
+  padding: 2px 10px;
   border-radius: var(--radius);
-  background: transparent;
-  color: hsl(var(--foreground));
-  font-size: 12px;
+  font-size: var(--admin-font-search-sm, calc(var(--font-size-base, 16px) * 12 / 16)) !important;
   line-height: 1.5;
-  cursor: pointer;
+  box-shadow: none;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.15s ease;
 }
 
-.theme-card__btn:hover {
-  border-color: hsl(var(--primary) / 0.45);
-  color: hsl(var(--primary));
+.theme-card__btn.ant-btn:not(:disabled):active {
+  transform: scale(0.96);
 }
 
-.theme-card__btn--primary {
-  border-color: hsl(var(--primary) / 0.45);
-  background: hsl(var(--primary));
-  color: #fff;
-}
-
-.theme-card__btn--primary:hover {
-  color: #fff;
-  filter: brightness(1.05);
-}
-
-.theme-card__btn--success {
-  border-color: hsl(142 71% 45% / 0.4);
+.theme-card__btn--success.ant-btn {
+  border-color: hsl(142 71% 40%);
   background: hsl(142 71% 40%);
   color: #fff;
 }
 
-.theme-card__btn--success:hover {
+.theme-card__btn--success.ant-btn:not(:disabled):hover,
+.theme-card__btn--success.ant-btn:not(:disabled):focus {
+  border-color: hsl(142 71% 35%);
+  background: hsl(142 71% 35%);
   color: #fff;
-  filter: brightness(1.05);
 }
 
-.theme-card__btn--warning {
-  border-color: hsl(32 95% 44% / 0.4);
+.theme-card__btn--success.ant-btn:disabled {
+  opacity: 0.6;
+}
+
+.theme-card__btn--warning.ant-btn {
+  border-color: hsl(32 95% 44%);
   background: hsl(32 95% 44%);
   color: #fff;
 }
 
-.theme-card__btn--warning:hover {
+.theme-card__btn--warning.ant-btn:not(:disabled):hover,
+.theme-card__btn--warning.ant-btn:not(:disabled):focus {
+  border-color: hsl(32 95% 38%);
+  background: hsl(32 95% 38%);
   color: #fff;
-  filter: brightness(1.05);
 }
 
-.theme-card__btn--danger {
-  border-color: hsl(0 84% 60% / 0.35);
-  color: hsl(0 72% 51%);
-}
-
-.theme-card__btn--danger:hover {
-  border-color: hsl(0 84% 60% / 0.55);
-  color: hsl(0 72% 45%);
+.theme-card__btn--warning.ant-btn:disabled {
+  opacity: 0.6;
 }
 </style>

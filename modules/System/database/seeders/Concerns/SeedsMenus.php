@@ -45,6 +45,7 @@ trait SeedsMenus
             '/platform/dicts' => '/platform/dict/index',
             '/platform/categories' => '/platform/category/index',
             '/platform/regions' => '/platform/region/index',
+            '/platform/languages' => '/platform/language/index',
             '/resource/attachments' => '/resource/attachment/index',
             '/dev/codegen' => '/dev/codegen/index',
             '/dev/modules' => '/dev/modules/index',

@@ -2,17 +2,19 @@
 import type { OnActionClickParams, VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { CategoryTreeNode, CategoryTypeOption } from '#/features/system/api/category';
 
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { Page } from '@vben/common-ui';
-import { Plus } from '@vben/icons';
+import { IconifyIcon, Plus } from '@vben/icons';
 
 import { $t } from '@vben/locales';
+import { preferences } from '@vben/preferences';
 
 import { Button, message, Modal } from 'ant-design-vue';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
+import { resolveI18nText } from '#/composables/use-active-languages';
 import {
   batchDeleteCategories,
   batchUpdateCategoryStatus,
@@ -28,6 +30,8 @@ import { filterRowsForStatusChange, formatBatchActionLabel } from '#/utils/batch
 import {
   DICT_TYPE_CODE,
   mapDictItemOptions,
+  resolveDictIconColor,
+  resolveDictTagColor,
 } from '#/features/system/views/platform/dict/i18n';
 
 import { useColumns, useGridFormSchema } from './data';
@@ -59,7 +63,12 @@ const hiddenTargetRows = computed(() =>
 );
 
 const typeTagOptions = computed(() =>
-  mapDictItemOptions(DICT_TYPE_CODE.categoryType, typeOptions.value),
+  mapDictItemOptions(DICT_TYPE_CODE.categoryType, typeOptions.value).map(
+    (item, index) => ({
+      ...item,
+      color: resolveDictTagColor(item.color, index),
+    }),
+  ),
 );
 
 const categoryFormRef = ref<CategoryFormExpose>();
@@ -71,15 +80,101 @@ function resolveTypeFilter() {
   return activeType.value;
 }
 
+const CATEGORY_CACHE_TTL = 30_000;
+const categoryCache = new Map<
+  string,
+  { data: CategoryTreeNode[]; fetchedAt: number }
+>();
+let activeAbortController: AbortController | null = null;
+let activeQuerySeq = 0;
+let pendingTypeRaf: null | number = null;
+let pendingTypeTimer: null | number = null;
+let lastTypeColumnVisible = true;
+let lastRenderedTree: CategoryTreeNode[] = [];
+
+function getCategoryCacheKey(typeKey: string) {
+  return `${preferences.app.locale}::${typeKey}`;
+}
+
+function readCategoryCache(key: string): CategoryTreeNode[] | null {
+  const entry = categoryCache.get(key);
+  if (!entry) {
+    return null;
+  }
+  if (Date.now() - entry.fetchedAt > CATEGORY_CACHE_TTL) {
+    categoryCache.delete(key);
+    return null;
+  }
+  return entry.data;
+}
+
+function clearCategoryCache() {
+  categoryCache.clear();
+}
+
+function cancelPendingCategoryQuery() {
+  if (pendingTypeRaf !== null) {
+    cancelAnimationFrame(pendingTypeRaf);
+    pendingTypeRaf = null;
+  }
+  if (pendingTypeTimer !== null) {
+    window.clearTimeout(pendingTypeTimer);
+    pendingTypeTimer = null;
+  }
+  if (activeAbortController) {
+    activeAbortController.abort();
+    activeAbortController = null;
+  }
+}
+
+function scheduleAfterPaint(task: () => void) {
+  pendingTypeRaf = requestAnimationFrame(() => {
+    pendingTypeRaf = null;
+    pendingTypeTimer = window.setTimeout(() => {
+      pendingTypeTimer = null;
+      task();
+    }, 0);
+  });
+}
+
+function syncTypeColumnVisibility() {
+  const shouldShow = activeType.value === ALL_TYPE_KEY;
+  if (shouldShow === lastTypeColumnVisible) {
+    return;
+  }
+  lastTypeColumnVisible = shouldShow;
+  const grid = gridApi?.grid;
+  if (!grid) {
+    return;
+  }
+  if (shouldShow) {
+    void grid.showColumn?.('type');
+  } else {
+    void grid.hideColumn?.('type');
+  }
+}
+
+watch(
+  () => preferences.app.locale,
+  () => {
+    clearCategoryCache();
+  },
+);
+
 function syncGridColumns() {
+  lastTypeColumnVisible = activeType.value === ALL_TYPE_KEY;
   gridApi.setGridOptions({
     columns: useColumns(
       onActionClick,
       onCategoryStatusToggle,
       categoryAccess,
       {
-        showTypeColumn: activeType.value === ALL_TYPE_KEY,
-        typeTagOptions: typeTagOptions.value,
+        showTypeColumn: lastTypeColumnVisible,
+        typeTagOptions: typeTagOptions.value.map(({ color, label, value }) => ({
+          color,
+          label,
+          value,
+        })),
       },
     ),
   } as VxeTableGridOptions<CategoryTreeNode>);
@@ -99,14 +194,37 @@ function onRefresh() {
   gridApi.query();
 }
 
+function onAfterMutate() {
+  clearCategoryCache();
+  onRefresh();
+}
+
 function onTypeChange(value: string) {
   if (activeType.value === value) {
     return;
   }
   activeType.value = value;
-  clearSelection();
-  syncGridColumns();
-  onRefresh();
+  if (selectedRows.value.length > 0) {
+    clearSelection();
+  }
+  cancelPendingCategoryQuery();
+  scheduleAfterPaint(() => {
+    const formValues = gridApi?.formApi?.form?.values as
+      | Record<string, any>
+      | undefined;
+    const cached = !formValues?.search
+      ? readCategoryCache(getCategoryCacheKey(activeType.value))
+      : null;
+
+    if (cached) {
+      syncTypeColumnVisibility();
+      void gridApi.query();
+      return;
+    }
+    void gridApi.grid?.loadData?.([]);
+    syncTypeColumnVisibility();
+    void gridApi.query();
+  });
 }
 
 function onCreate() {
@@ -147,7 +265,7 @@ async function onCategoryStatusToggle(
         : $t('system.shared.status.hidden');
     Modal.confirm({
       content: $t('platform.category.toggleStatusConfirm', [
-        row.name,
+        resolveI18nText(row.i18n?.name, row.display_name || row.name),
         label,
       ]),
       okText: $t('common.confirm'),
@@ -156,6 +274,7 @@ async function onCategoryStatusToggle(
       async onOk() {
         try {
           await updateCategoryStatus(row.id, nextStatus);
+          clearCategoryCache();
           message.success($t('crud.statusUpdated'));
           onRefresh();
           resolve(true);
@@ -172,6 +291,7 @@ async function onCategoryStatusToggle(
 
 async function onDelete(row: CategoryTreeNode) {
   await deleteCategory(row.id);
+  clearCategoryCache();
   message.success($t('crud.deleted'));
   clearSelection();
   onRefresh();
@@ -188,6 +308,7 @@ function onBatchDelete() {
     title: $t('system.shared.batchDelete'),
     async onOk() {
       const result = await batchDeleteCategories(ids);
+      clearCategoryCache();
       if (result.skipped > 0) {
         message.warning(
           $t('platform.category.batchDeletePartial', [
@@ -222,6 +343,7 @@ function onBatchUpdateStatus(status: CategoryTreeNode['status']) {
     title: $t('system.shared.batchSet', [label]),
     async onOk() {
       await batchUpdateCategoryStatus(ids, status);
+      clearCategoryCache();
       message.success($t('system.shared.batchSetDone', [label]));
       clearSelection();
       onRefresh();
@@ -236,6 +358,10 @@ async function loadTypeOptions() {
 
 onMounted(() => {
   loadTypeOptions();
+});
+
+onBeforeUnmount(() => {
+  cancelPendingCategoryQuery();
 });
 
 const [Grid, gridApi] = useVbenVxeGrid<CategoryTreeNode>({
@@ -272,6 +398,7 @@ const [Grid, gridApi] = useVbenVxeGrid<CategoryTreeNode>({
       gridApi.setLoading(true);
       try {
         await updateCategorySort(row.id, sort);
+        clearCategoryCache();
         message.success($t('platform.category.sortUpdated'));
         onRefresh();
       } catch {
@@ -304,15 +431,73 @@ const [Grid, gridApi] = useVbenVxeGrid<CategoryTreeNode>({
     pagerConfig: { enabled: false },
     proxyConfig: {
       ajax: {
-        query: async (_ctx, formValues) =>
-          fetchCategoryTree({
-            search: formValues?.search || undefined,
-            type: resolveTypeFilter(),
-          }),
+        query: async (_ctx, formValues) => {
+          const search = formValues?.search || undefined;
+          const cacheable = !search;
+          const cacheKey = getCategoryCacheKey(activeType.value);
+
+          if (cacheable) {
+            const cached = readCategoryCache(cacheKey);
+            if (cached) {
+              lastRenderedTree = cached;
+              syncTypeColumnVisibility();
+              return cached;
+            }
+          }
+
+          if (activeAbortController) {
+            activeAbortController.abort();
+          }
+          const controller = new AbortController();
+          activeAbortController = controller;
+          const seq = ++activeQuerySeq;
+
+          try {
+            const result = await fetchCategoryTree(
+              {
+                search,
+                type: resolveTypeFilter(),
+              },
+              { signal: controller.signal },
+            );
+            if (seq !== activeQuerySeq || controller.signal.aborted) {
+              return lastRenderedTree;
+            }
+            if (cacheable) {
+              categoryCache.set(cacheKey, {
+                data: result,
+                fetchedAt: Date.now(),
+              });
+            }
+            lastRenderedTree = result;
+            syncTypeColumnVisibility();
+            return result;
+          } catch (error) {
+            if (seq !== activeQuerySeq || controller.signal.aborted) {
+              return lastRenderedTree;
+            }
+            throw error;
+          } finally {
+            if (activeAbortController === controller) {
+              activeAbortController = null;
+            }
+          }
+        },
       },
     },
     rowConfig: { keyField: 'id' },
-    toolbarConfig: { custom: true, refresh: true, search: true, zoom: true },
+    toolbarConfig: {
+      custom: true,
+      refresh: true,
+      refreshOptions: {
+        queryMethod: async () => {
+          clearCategoryCache();
+          await gridApi.query();
+        },
+      },
+      search: true,
+      zoom: true,
+    },
     treeConfig: {
       childrenField: 'children',
       expandAll: true,
@@ -325,7 +510,7 @@ const [Grid, gridApi] = useVbenVxeGrid<CategoryTreeNode>({
 
 <template>
   <Page auto-content-height>
-    <CategoryForm ref="categoryFormRef" @success="onRefresh" />
+    <CategoryForm ref="categoryFormRef" @success="onAfterMutate" />
     <div
       class="bg-card flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-border md:min-h-[520px] md:flex-row"
     >
@@ -342,17 +527,31 @@ const [Grid, gridApi] = useVbenVxeGrid<CategoryTreeNode>({
             type="button"
             @click="onTypeChange(ALL_TYPE_KEY)"
           >
-            {{ $t('system.shared.all') }}
+            <IconifyIcon
+              class="category-type-item__icon"
+              icon="lucide:layout-grid"
+              :style="{ color: 'hsl(var(--primary))' }"
+            />
+            <span class="category-type-item__label">
+              {{ $t('system.shared.all') }}
+            </span>
           </button>
           <button
-            v-for="item in typeTagOptions"
+            v-for="(item, index) in typeTagOptions"
             :key="item.value"
             class="category-type-item"
             :class="{ 'is-active': activeType === item.value }"
             type="button"
             @click="onTypeChange(item.value)"
           >
-            {{ item.label }}
+            <IconifyIcon
+              class="category-type-item__icon"
+              :icon="item.icon?.trim() || 'lucide:folder'"
+              :style="{ color: resolveDictIconColor(item.color, index) }"
+            />
+            <span class="category-type-item__label">
+              {{ item.label }}
+            </span>
           </button>
         </div>
       </aside>
@@ -445,6 +644,9 @@ const [Grid, gridApi] = useVbenVxeGrid<CategoryTreeNode>({
 }
 
 .category-type-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   flex-shrink: 0;
   scroll-snap-align: start;
   border: 1px solid hsl(var(--border));
@@ -455,11 +657,24 @@ const [Grid, gridApi] = useVbenVxeGrid<CategoryTreeNode>({
   line-height: 1.25;
   color: hsl(var(--muted-foreground));
   transition:
-    background-color 0.2s,
-    border-color 0.2s,
-    color 0.2s;
+    background-color 0.1s,
+    border-color 0.1s,
+    color 0.1s;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.category-type-item__icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.category-type-item__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .category-type-item:hover {
@@ -489,6 +704,7 @@ const [Grid, gridApi] = useVbenVxeGrid<CategoryTreeNode>({
   }
 
   .category-type-item {
+    display: flex;
     width: 100%;
     border: 0;
     border-left: 2px solid transparent;

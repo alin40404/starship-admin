@@ -10,19 +10,19 @@ final class CategoryType
     public const DICT_TYPE_CODE = 'category_type';
 
     /**
-     * @return list<array{value: string, label: string, sort: int}>
+     * @return list<array{value: string, label: string, i18n: array<string, string>, sort: int}>
      */
-    public static function options(): array
+    public static function options(?string $locale = null): array
     {
-        return DictStore::options(self::DICT_TYPE_CODE);
+        return DictStore::options(self::DICT_TYPE_CODE, $locale);
     }
 
     /**
      * @return array<string, string>
      */
-    public static function labelMap(): array
+    public static function labelMap(?string $locale = null): array
     {
-        return DictStore::labelMap(self::DICT_TYPE_CODE);
+        return DictStore::labelMap(self::DICT_TYPE_CODE, $locale);
     }
 
     public static function isValid(?string $type): bool

@@ -5,6 +5,16 @@
   "namespace": "Plugins\\EventSample",
   "version": "1.0.0",
   "description": "演示 Laravel Event 扩展插件描述（非通道 Contract）",
+  "i18n": {
+    "title": {
+      "zh-CN": "事件扩展示例",
+      "en-US": "Event Sample"
+    },
+    "description": {
+      "zh-CN": "演示 Laravel Event 扩展插件描述（非通道 Contract）",
+      "en-US": "Demo plugin showing Laravel Event description extension (non-channel Contract)"
+    }
+  },
   "author": "Starship Admin",
   "cover": "cover.svg",
   "require": {

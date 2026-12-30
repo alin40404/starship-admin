@@ -7,40 +7,54 @@ use Modules\System\App\Models\DictItem;
 use Modules\System\App\Models\DictType;
 
 /**
- * 字典配置读取（Laravel 缓存 + 请求内缓存）。
+ * 字典配置读取（Laravel 缓存 + 请求内缓存，支持多语言 JSON 解析）。
  */
 final class DictStore
 {
-    private const CACHE_PREFIX = 'system:dict:options:';
+    private const CACHE_PREFIX = 'system:dict:options:v3:';
 
-    /** @var array<string, list<array{value: string, label: string, sort: int}>> */
+    /** @var array<string, list<array{value: string, label: string, i18n: array<string, string>, icon: string|null, color: string|null, sort: int}>> */
     private static array $requestCache = [];
 
     /**
-     * @return list<array{value: string, label: string, sort: int}>
+     * @return list<array{value: string, label: string, i18n: array<string, string>, icon: string|null, color: string|null, sort: int}>
      */
-    public static function options(string $typeCode): array
+    public static function options(string $typeCode, ?string $locale = null): array
     {
-        if (isset(self::$requestCache[$typeCode])) {
-            return self::$requestCache[$typeCode];
+        if (! isset(self::$requestCache[$typeCode])) {
+            $cached = Cache::rememberForever(self::cacheKey($typeCode), function () use ($typeCode) {
+                return self::loadOptionsFromDatabase($typeCode);
+            });
+            self::$requestCache[$typeCode] = is_array($cached) ? $cached : [];
         }
 
-        $options = Cache::rememberForever(self::cacheKey($typeCode), function () use ($typeCode) {
-            return self::loadOptionsFromDatabase($typeCode);
-        });
+        $raw = self::$requestCache[$typeCode];
+        $preferred = $locale ?? app()->getLocale();
 
-        self::$requestCache[$typeCode] = $options;
+        return array_map(static function (array $item) use ($preferred): array {
+            $i18n = is_array($item['i18n'] ?? null) ? $item['i18n'] : [];
+            $resolved = $i18n !== [] ? SystemI18n::resolve($i18n, $preferred) : '';
+            $icon = is_string($item['icon'] ?? null) ? trim($item['icon']) : '';
+            $color = is_string($item['color'] ?? null) ? trim($item['color']) : '';
 
-        return $options;
+            return [
+                'value' => (string) ($item['value'] ?? ''),
+                'label' => $resolved !== '' ? $resolved : (string) ($item['label'] ?? ''),
+                'i18n' => $i18n,
+                'icon' => $icon !== '' ? $icon : null,
+                'color' => $color !== '' ? $color : null,
+                'sort' => (int) ($item['sort'] ?? 0),
+            ];
+        }, $raw);
     }
 
     /**
      * @return array<string, string>
      */
-    public static function labelMap(string $typeCode): array
+    public static function labelMap(string $typeCode, ?string $locale = null): array
     {
         $map = [];
-        foreach (self::options($typeCode) as $item) {
+        foreach (self::options($typeCode, $locale) as $item) {
             $map[$item['value']] = $item['label'];
         }
 
@@ -65,13 +79,18 @@ final class DictStore
         }
     }
 
+    public static function clearRequestCache(): void
+    {
+        self::$requestCache = [];
+    }
+
     private static function cacheKey(string $typeCode): string
     {
         return self::CACHE_PREFIX.$typeCode;
     }
 
     /**
-     * @return list<array{value: string, label: string, sort: int}>
+     * @return list<array{value: string, label: string, i18n: array<string, string>, icon: string|null, color: string|null, sort: int}>
      */
     private static function loadOptionsFromDatabase(string $typeCode): array
     {
@@ -89,12 +108,31 @@ final class DictStore
             ->where('status', 1)
             ->orderBy('sort')
             ->orderBy('id')
-            ->get(['value', 'label', 'sort'])
-            ->map(fn ($item) => [
-                'value' => (string) $item->value,
-                'label' => (string) $item->label,
-                'sort' => (int) $item->sort,
-            ])
+            ->get(['value', 'label', 'i18n', 'icon', 'color', 'sort'])
+            ->map(static function ($item): array {
+                $i18n = [];
+                if (is_array($item->i18n)) {
+                    foreach ($item->i18n as $k => $v) {
+                        if (is_scalar($v)) {
+                            $trimmed = trim((string) $v);
+                            if ($trimmed !== '') {
+                                $i18n[(string) $k] = $trimmed;
+                            }
+                        }
+                    }
+                }
+                $icon = is_string($item->icon) ? trim($item->icon) : '';
+                $color = is_string($item->color) ? trim($item->color) : '';
+
+                return [
+                    'value' => (string) $item->value,
+                    'label' => (string) $item->label,
+                    'i18n' => $i18n,
+                    'icon' => $icon !== '' ? $icon : null,
+                    'color' => $color !== '' ? $color : null,
+                    'sort' => (int) $item->sort,
+                ];
+            })
             ->all();
     }
 }

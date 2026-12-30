@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ $currentLanguage['code'] ?? str_replace('_', '-', app()->getLocale()) }}" dir="{{ $currentLanguage['direction'] ?? 'ltr' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title', $theme['title'] ?? 'Starship')</title>
+    <title>@yield('title', ($siteBranding['name'] ?? '') ?: ($theme['title'] ?? 'Starship'))</title>
     <link rel="stylesheet" href="{{ theme_asset('css/tokens.css') }}">
     <link rel="stylesheet" href="{{ theme_asset('css/app.css') }}">
     <link rel="stylesheet" href="{{ theme_asset('css/header-footer.css') }}">

@@ -16,6 +16,11 @@ import { usePreferences } from '@vben/preferences';
 import { message } from 'ant-design-vue';
 
 import { useVbenForm } from '#/adapter/form';
+import I18nInput from '#/components/i18n-input/index.vue';
+import {
+  ensureActiveLanguages,
+  useActiveLanguages,
+} from '#/composables/use-active-languages';
 import {
   createCategory,
   fetchCategory,
@@ -30,8 +35,10 @@ import { buildFormSchema } from '../data';
 const emits = defineEmits<{ success: [] }>();
 
 const { isMobile } = usePreferences();
+const { activeLanguages } = useActiveLanguages();
 
 const editingId = ref<number | null>(null);
+let requestSeq = 0;
 const typeOptions = ref<CategoryTypeOption[]>([]);
 
 function normalizeImageToFileList(image?: null | string): UploadFile[] {
@@ -134,24 +141,66 @@ type PopupApi = {
   lock: () => void;
   open: () => void;
   setData: <T>(data: T) => void;
+  setState: (state: Record<string, unknown>) => void;
   unlock: () => void;
 };
 
+function defaultLanguageCode() {
+  return (
+    activeLanguages.value.find((lang) => lang.is_default === 1)?.code || 'zh-CN'
+  );
+}
+
+function hydrateMap(
+  map: Record<string, string> | undefined,
+  fallback?: null | string,
+): Record<string, string> {
+  const next = { ...(map || {}) };
+  const text = fallback?.trim() ?? '';
+  const defCode = defaultLanguageCode();
+  if (text && !next[defCode]) {
+    next[defCode] = text;
+  }
+  return next;
+}
+
 async function handleConfirm(popupApi: PopupApi) {
+  await ensureActiveLanguages();
   const { valid } = await formApi.validate();
   if (!valid) return;
 
-  const values = (await formApi.getValues()) as CategorySavePayload;
-  if (!values.parent_id) values.parent_id = 0;
-  values.image = resolveImageUrl((values as { image?: unknown }).image) || null;
+  const rawValues = (await formApi.getValues()) as {
+    description_i18n?: Record<string, string>;
+    image?: unknown;
+    keywords_i18n?: Record<string, string>;
+    name_i18n?: Record<string, string>;
+    parent_id?: number;
+    slug: string;
+    sort?: number;
+    status?: CategorySavePayload['status'];
+    type: string;
+  };
+  const payload: CategorySavePayload = {
+    i18n: {
+      description: rawValues.description_i18n || {},
+      keywords: rawValues.keywords_i18n || {},
+      name: rawValues.name_i18n || {},
+    },
+    image: resolveImageUrl(rawValues.image) || null,
+    parent_id: rawValues.parent_id || 0,
+    slug: rawValues.slug,
+    sort: rawValues.sort ?? 0,
+    status: rawValues.status ?? 'normal',
+    type: rawValues.type,
+  };
 
   popupApi.lock();
   try {
     if (!editingId.value) {
-      await createCategory(values);
+      await createCategory(payload);
       message.success($t('crud.created'));
     } else {
-      await updateCategory(editingId.value, values);
+      await updateCategory(editingId.value, payload);
       message.success($t('crud.saved'));
     }
     popupApi.close();
@@ -161,16 +210,16 @@ async function handleConfirm(popupApi: PopupApi) {
   }
 }
 
-async function handleOpenChange(isOpen: boolean, popupApi: PopupApi) {
+function handleOpenChange(isOpen: boolean, popupApi: PopupApi) {
   if (!isOpen) {
+    requestSeq++;
     editingId.value = null;
+    popupApi.setState({ loading: false });
     return;
   }
 
+  void ensureActiveLanguages();
   formApi.resetForm();
-  if (typeOptions.value.length === 0) {
-    typeOptions.value = await fetchCategoryOptionsTypes();
-  }
 
   const data = popupApi.getData<
     CategoryTreeNode | { parent_id?: number; type?: string }
@@ -180,30 +229,19 @@ async function handleOpenChange(isOpen: boolean, popupApi: PopupApi) {
       ? (data as CategoryTreeNode).id
       : null;
   editingId.value = id;
-  refreshFormSchema();
 
   if (id) {
-    const detail = await fetchCategory(id);
-    formApi.setValues({
-      description: detail.description ?? '',
-      image: normalizeImageToFileList(detail.image),
-      keywords: detail.keywords ?? '',
-      name: detail.name,
-      slug: detail.slug,
-      parent_id: detail.parent_id ?? 0,
-      sort: detail.sort ?? 0,
-      status: detail.status,
-      type: detail.type,
-    });
+    popupApi.setState({ loading: true });
   } else {
     const preset = data as { parent_id?: number; type?: string };
-    formApi.setValues({
-      description: '',
+    refreshFormSchema();
+    void formApi.setValues({
+      description_i18n: {},
       image: [],
-      keywords: '',
-      name: '',
-      slug: '',
+      keywords_i18n: {},
+      name_i18n: {},
       parent_id: preset.parent_id ?? 0,
+      slug: '',
       sort: 0,
       status: 'normal',
       type: preset.type ?? typeOptions.value[0]?.value ?? '',
@@ -211,24 +249,73 @@ async function handleOpenChange(isOpen: boolean, popupApi: PopupApi) {
   }
 }
 
+async function handleOpened(popupApi: PopupApi) {
+  const seq = ++requestSeq;
+  try {
+    if (typeOptions.value.length === 0) {
+      const types = await fetchCategoryOptionsTypes();
+      if (seq !== requestSeq) return;
+      typeOptions.value = types;
+    }
+    await ensureActiveLanguages();
+    if (seq !== requestSeq) return;
+    refreshFormSchema();
+
+    const id = editingId.value;
+    if (!id) {
+      const currentType = (await formApi.getValues())?.type;
+      if (!currentType && typeOptions.value[0]?.value) {
+        await formApi.setFieldValue('type', typeOptions.value[0].value);
+      }
+      return;
+    }
+
+    const detail = await fetchCategory(id);
+    if (seq !== requestSeq) return;
+    await formApi.setValues({
+      description_i18n: hydrateMap(detail.i18n?.description, detail.description),
+      image: normalizeImageToFileList(detail.image),
+      keywords_i18n: hydrateMap(detail.i18n?.keywords, detail.keywords),
+      name_i18n: hydrateMap(detail.i18n?.name, detail.name),
+      parent_id: detail.parent_id ?? 0,
+      slug: detail.slug,
+      sort: detail.sort ?? 0,
+      status: detail.status,
+      type: detail.type,
+    }, false);
+  } finally {
+    if (seq === requestSeq) {
+      popupApi.setState({ loading: false });
+    }
+  }
+}
+
 const [Modal, modalApi] = useVbenModal({
+  closeOnClickModal: false,
   destroyOnClose: true,
   fullscreenButton: false,
   async onConfirm() {
     await handleConfirm(modalApi as PopupApi);
   },
-  async onOpenChange(isOpen: boolean) {
-    await handleOpenChange(isOpen, modalApi as PopupApi);
+  onOpenChange(isOpen: boolean) {
+    handleOpenChange(isOpen, modalApi as PopupApi);
+  },
+  async onOpened() {
+    await handleOpened(modalApi as PopupApi);
   },
 });
 
 const [Drawer, drawerApi] = useVbenDrawer({
+  closeOnClickModal: false,
   destroyOnClose: true,
   async onConfirm() {
     await handleConfirm(drawerApi as PopupApi);
   },
-  async onOpenChange(isOpen: boolean) {
-    await handleOpenChange(isOpen, drawerApi as PopupApi);
+  onOpenChange(isOpen: boolean) {
+    handleOpenChange(isOpen, drawerApi as PopupApi);
+  },
+  async onOpened() {
+    await handleOpened(drawerApi as PopupApi);
   },
 });
 
@@ -258,7 +345,37 @@ defineExpose({ open });
     >
       {{ $t('platform.category.typeHint') }}
     </div>
-    <Form />
+    <Form>
+      <template #name_i18n="slotProps">
+        <I18nInput
+          :model-value="(slotProps.modelValue as Record<string, string>) || {}"
+          :maxlength="100"
+          @update:model-value="(val) => formApi.setFieldValue('name_i18n', val)"
+        />
+      </template>
+      <template #keywords_i18n="slotProps">
+        <I18nInput
+          :model-value="(slotProps.modelValue as Record<string, string>) || {}"
+          :maxlength="255"
+          :show-required="false"
+          @update:model-value="
+            (val) => formApi.setFieldValue('keywords_i18n', val)
+          "
+        />
+      </template>
+      <template #description_i18n="slotProps">
+        <I18nInput
+          :model-value="(slotProps.modelValue as Record<string, string>) || {}"
+          :maxlength="255"
+          :rows="4"
+          :show-required="false"
+          type="textarea"
+          @update:model-value="
+            (val) => formApi.setFieldValue('description_i18n', val)
+          "
+        />
+      </template>
+    </Form>
   </Modal>
   <Drawer v-else :title="formTitle" class="w-full">
     <div
@@ -266,6 +383,36 @@ defineExpose({ open });
     >
       {{ $t('platform.category.typeHint') }}
     </div>
-    <Form />
+    <Form>
+      <template #name_i18n="slotProps">
+        <I18nInput
+          :model-value="(slotProps.modelValue as Record<string, string>) || {}"
+          :maxlength="100"
+          @update:model-value="(val) => formApi.setFieldValue('name_i18n', val)"
+        />
+      </template>
+      <template #keywords_i18n="slotProps">
+        <I18nInput
+          :model-value="(slotProps.modelValue as Record<string, string>) || {}"
+          :maxlength="255"
+          :show-required="false"
+          @update:model-value="
+            (val) => formApi.setFieldValue('keywords_i18n', val)
+          "
+        />
+      </template>
+      <template #description_i18n="slotProps">
+        <I18nInput
+          :model-value="(slotProps.modelValue as Record<string, string>) || {}"
+          :maxlength="255"
+          :rows="4"
+          :show-required="false"
+          type="textarea"
+          @update:model-value="
+            (val) => formApi.setFieldValue('description_i18n', val)
+          "
+        />
+      </template>
+    </Form>
   </Drawer>
 </template>

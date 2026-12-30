@@ -3,7 +3,12 @@ import { requestClient } from '#/api/request';
 export interface DevModuleRow {
   name: string;
   title: string;
+  i18n?: {
+    title?: Record<string, string>;
+  };
   version: string | null;
+  icon?: null | string;
+  icon_color?: null | string;
   enabled: boolean;
   directory: string;
   providers: string[];

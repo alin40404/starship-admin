@@ -186,9 +186,48 @@ textarea.ant-input,
   font-size: var(--font-size-base, 1rem) !important;
 }
 
-/** Select / TreeSelect / Cascader 后缀箭头：展开向上（搜索图标不旋转） */
+/** Select / TreeSelect / Cascader 后缀箭头：统一替换为 Lucide ChevronDown 圆角折线，展开平滑旋转（搜索/加载图标不受影响） */
 .ant-select .ant-select-arrow {
-  transition: transform 0.3s;
+  justify-content: center;
+  overflow: visible;
+  color: hsl(var(--muted-foreground) / 72%);
+  transition:
+    transform 0.2s ease,
+    color 0.2s ease;
+}
+
+.ant-select:not(.ant-select-disabled):hover .ant-select-arrow,
+.ant-select-open:not(.ant-select-disabled) .ant-select-arrow {
+  color: hsl(var(--foreground) / 72%);
+}
+
+.ant-select .ant-select-arrow .anticon-down {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.ant-select .ant-select-arrow .anticon-down > svg {
+  display: none;
+}
+
+.ant-select .ant-select-arrow .anticon-down::before {
+  content: '';
+  display: block;
+  flex-shrink: 0;
+  width: calc(var(--font-size-base, 16px) * 15 / 16);
+  height: calc(var(--font-size-base, 16px) * 15 / 16);
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.ant-select-sm .ant-select-arrow .anticon-down::before {
+  width: calc(var(--font-size-base, 16px) * 13 / 16);
+  height: calc(var(--font-size-base, 16px) * 13 / 16);
 }
 
 .ant-select-open .ant-select-arrow:has(.anticon-down) {
@@ -197,6 +236,75 @@ textarea.ant-input,
 
 .ant-select-open .ant-select-arrow .anticon {
   transform: none;
+}
+
+/** Cascader / Dropdown 子菜单 / Collapse 展开箭头：统一替换为 Lucide ChevronRight / ChevronLeft 圆角折线（不影响加载图标或自定义图标） */
+.ant-cascader-menu-item-expand-icon,
+.ant-dropdown-menu-submenu-expand-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: hsl(var(--muted-foreground) / 72%);
+  transition: color 0.2s ease;
+}
+
+.ant-cascader-menu-item:hover .ant-cascader-menu-item-expand-icon,
+.ant-cascader-menu-item-active .ant-cascader-menu-item-expand-icon,
+.ant-dropdown-menu-submenu-title:hover .ant-dropdown-menu-submenu-expand-icon {
+  color: hsl(var(--foreground) / 72%);
+}
+
+.ant-cascader-menu-item-expand-icon .anticon-right,
+.ant-cascader-menu-item-expand-icon .anticon-left,
+.ant-dropdown-menu-submenu-expand-icon .anticon-right,
+.ant-dropdown-menu-submenu-expand-icon .anticon-left,
+.ant-collapse-expand-icon .anticon-right,
+.ant-collapse-expand-icon .anticon-left {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.ant-cascader-menu-item-expand-icon .anticon-right > svg,
+.ant-cascader-menu-item-expand-icon .anticon-left > svg,
+.ant-dropdown-menu-submenu-expand-icon .anticon-right > svg,
+.ant-dropdown-menu-submenu-expand-icon .anticon-left > svg,
+.ant-collapse-expand-icon .anticon-right > svg,
+.ant-collapse-expand-icon .anticon-left > svg {
+  display: none;
+}
+
+.ant-cascader-menu-item-expand-icon .anticon-right::before,
+.ant-cascader-menu-item-expand-icon .anticon-left::before,
+.ant-dropdown-menu-submenu-expand-icon .anticon-right::before,
+.ant-dropdown-menu-submenu-expand-icon .anticon-left::before,
+.ant-collapse-expand-icon .anticon-right::before,
+.ant-collapse-expand-icon .anticon-left::before {
+  content: '';
+  display: block;
+  flex-shrink: 0;
+  width: calc(var(--font-size-base, 16px) * 14 / 16);
+  height: calc(var(--font-size-base, 16px) * 14 / 16);
+  background-color: currentColor;
+}
+
+.ant-cascader-menu-item-expand-icon .anticon-right::before,
+.ant-dropdown-menu-submenu-expand-icon .anticon-right::before,
+.ant-collapse-expand-icon .anticon-right::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.ant-cascader-menu-item-expand-icon .anticon-left::before,
+.ant-dropdown-menu-submenu-expand-icon .anticon-left::before,
+.ant-collapse-expand-icon .anticon-left::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 18-6-6 6-6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 18-6-6 6-6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
 }
 
 .ant-btn {

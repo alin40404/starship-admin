@@ -1,6 +1,6 @@
 @extends('system::layouts.app')
 
-@section('title', __('system::frontend.home_title').' — '.config('app.name', 'Starship'))
+@section('title', __('system::frontend.home_title').' — '.(($siteBranding['name'] ?? '') ?: config('app.name', 'Starship')))
 
 @section('content')
     <h1>{{ __('system::frontend.home_title') }}</h1>

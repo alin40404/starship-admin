@@ -12,6 +12,7 @@ use Modules\System\App\Http\Controllers\Admin\DevModuleController;
 use Modules\System\App\Http\Controllers\Admin\DictItemController;
 use Modules\System\App\Http\Controllers\Admin\DictTypeController;
 use Modules\System\App\Http\Controllers\Admin\ExceptionLogController;
+use Modules\System\App\Http\Controllers\Admin\LanguageController;
 use Modules\System\App\Http\Controllers\Admin\LoginLogController;
 use Modules\System\App\Http\Controllers\Admin\OperationLogController;
 use Modules\System\App\Http\Controllers\Admin\InboxMessageController;
@@ -30,6 +31,7 @@ use Modules\System\App\Support\ConfigPermissions;
 use Modules\System\App\Support\DepartmentPermissions;
 use Modules\System\App\Support\DictPermissions;
 use Modules\System\App\Support\ExceptionLogPermissions;
+use Modules\System\App\Support\LanguagePermissions;
 use Modules\System\App\Support\LoginLogPermissions;
 use Modules\System\App\Support\OperationLogPermissions;
 use Modules\System\App\Support\InboxPermissions;
@@ -61,6 +63,7 @@ Route::middleware(['api', 'admin.installed', 'admin.forbidden_ip', 'admin.mainte
     // --- start: 无需登录 ---
     Route::get('system/site', [ConfigController::class, 'site']);
     Route::get('system/runtime', [ConfigController::class, 'runtime']);
+    Route::get('system/languages/active', [LanguageController::class, 'active']);
     // --- end: 无需登录 ---
 
     // --- start: 认证与会话（auth/*） ---
@@ -85,6 +88,7 @@ Route::middleware(['api', 'admin.installed', 'admin.forbidden_ip', 'admin.mainte
     Route::middleware('auth:sanctum')->prefix('system')->group(function () {
         // --- start: 需登录，无按钮权限（表单选择器 / 联动 / 字典与附件选择等） ---
         Route::get('dict-options/{code}', [DictTypeController::class, 'options']);
+        Route::get('language-options', [LanguageController::class, 'options']);
 
         Route::get('department-options/tree', [DepartmentController::class, 'optionsTree']);
 
@@ -303,6 +307,36 @@ Route::middleware(['api', 'admin.installed', 'admin.forbidden_ip', 'admin.mainte
             ->middleware('admin.permission:'.CategoryPermissions::UPDATE);
         Route::post('categories/{id}/delete', [CategoryController::class, 'destroy'])
             ->middleware('admin.permission:'.CategoryPermissions::DELETE);
+
+        // 语言管理（/platform/languages）
+        Route::get('languages', [LanguageController::class, 'index'])
+            ->middleware('admin.permission:'.LanguagePermissions::QUERY);
+        Route::post('languages', [LanguageController::class, 'store'])
+            ->middleware('admin.permission:'.LanguagePermissions::CREATE);
+        Route::post('languages/batch-status', [LanguageController::class, 'batchUpdateStatus'])
+            ->middleware('admin.permission:'.LanguagePermissions::BATCH_STATUS);
+        Route::post('languages/batch-fallback', [LanguageController::class, 'batchUpdateFallback'])
+            ->middleware('admin.permission:'.LanguagePermissions::UPDATE);
+        Route::post('languages/batch-delete', [LanguageController::class, 'batchDestroy'])
+            ->middleware('admin.permission:'.LanguagePermissions::BATCH_DELETE);
+        Route::get('languages/{id}', [LanguageController::class, 'show'])
+            ->whereNumber('id')
+            ->middleware('admin.permission:'.LanguagePermissions::QUERY);
+        Route::post('languages/{id}/sort', [LanguageController::class, 'updateSort'])
+            ->whereNumber('id')
+            ->middleware('admin.permission:'.LanguagePermissions::SORT);
+        Route::post('languages/{id}/status', [LanguageController::class, 'updateStatus'])
+            ->whereNumber('id')
+            ->middleware('admin.permission:'.LanguagePermissions::STATUS);
+        Route::post('languages/{id}/portal-status', [LanguageController::class, 'updatePortalStatus'])
+            ->whereNumber('id')
+            ->middleware('admin.permission:'.LanguagePermissions::STATUS);
+        Route::post('languages/{id}/delete', [LanguageController::class, 'destroy'])
+            ->whereNumber('id')
+            ->middleware('admin.permission:'.LanguagePermissions::DELETE);
+        Route::post('languages/{id}', [LanguageController::class, 'update'])
+            ->whereNumber('id')
+            ->middleware('admin.permission:'.LanguagePermissions::UPDATE);
     });
 
     // --- start: 代码生成 CRUD（admin-generator/*） ---
@@ -336,6 +370,8 @@ Route::middleware(['api', 'admin.installed', 'admin.forbidden_ip', 'admin.mainte
             ->middleware('admin.permission:'.PluginPermissions::DISABLE);
         Route::post('plugins/{slug}/uninstall', [PluginController::class, 'uninstall'])
             ->middleware('admin.permission:'.PluginPermissions::UNINSTALL);
+        Route::post('plugins/{slug}/delete', [PluginController::class, 'delete'])
+            ->middleware('admin.permission:'.PluginPermissions::DELETE);
         Route::get('plugins/{slug}/config', [PluginController::class, 'config'])
             ->middleware('admin.permission:'.PluginPermissions::CONFIG);
         Route::post('plugins/{slug}/config', [PluginController::class, 'updateConfig'])

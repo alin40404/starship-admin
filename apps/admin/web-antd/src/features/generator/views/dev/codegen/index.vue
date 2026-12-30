@@ -2,7 +2,7 @@
 import type { OnActionClickParams, VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { GeneratorTableRow } from '#/features/generator/api';
 
-import { ref } from 'vue';
+import { onBeforeUnmount, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { Page } from '@vben/common-ui';
@@ -28,6 +28,8 @@ const importModalRef = ref<InstanceType<typeof ImportModal>>();
 const generateModalRef = ref<InstanceType<typeof GenerateModal>>();
 const previewDrawerRef = ref<InstanceType<typeof PreviewDrawer>>();
 const refreshAccessLoading = ref(false);
+const refreshAccessSpinning = ref(false);
+let spinTimer: ReturnType<typeof setTimeout> | null = null;
 
 const authStore = useAuthStore();
 const { hasAccessByCodes } = useAccess();
@@ -42,14 +44,39 @@ function onImport() {
 }
 
 async function onRefreshAccess() {
+  if (refreshAccessLoading.value) {
+    return;
+  }
+  if (spinTimer) {
+    clearTimeout(spinTimer);
+    spinTimer = null;
+  }
+  const startedAt = Date.now();
   refreshAccessLoading.value = true;
+  refreshAccessSpinning.value = true;
   try {
     await authStore.refreshAccess();
     message.success($t('dev.codegen.refreshAccessDone'));
   } finally {
     refreshAccessLoading.value = false;
+    const remain = Math.max(0, 500 - (Date.now() - startedAt));
+    if (remain > 0) {
+      spinTimer = setTimeout(() => {
+        refreshAccessSpinning.value = false;
+        spinTimer = null;
+      }, remain);
+    } else {
+      refreshAccessSpinning.value = false;
+    }
   }
 }
+
+onBeforeUnmount(() => {
+  if (spinTimer) {
+    clearTimeout(spinTimer);
+    spinTimer = null;
+  }
+});
 
 function onActionClick({ code, row }: OnActionClickParams<GeneratorTableRow>) {
   if (code === 'preview') {
@@ -105,14 +132,40 @@ const [Grid, gridApi] = useVbenVxeGrid<GeneratorTableRow>({
           {{ $t('dev.codegen.importTable') }}
         </Button>
         <Button
-          :loading="refreshAccessLoading"
-          class="ml-2"
+          class="refresh-btn ml-2"
+          :disabled="refreshAccessLoading"
           @click="onRefreshAccess"
         >
-          <RotateCw class="size-4" />
+          <RotateCw
+            class="size-4 shrink-0"
+            :class="{ 'refresh-icon--spinning': refreshAccessSpinning }"
+          />
           {{ $t('dev.codegen.refreshAccess') }}
         </Button>
       </template>
     </Grid>
   </Page>
 </template>
+
+<style scoped>
+.refresh-btn {
+  display: inline-flex;
+  gap: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.refresh-icon--spinning {
+  animation: refresh-spin 0.5s linear infinite;
+}
+
+@keyframes refresh-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+</style>

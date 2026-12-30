@@ -2,6 +2,7 @@
 
 namespace Modules\System\App\Services;
 
+use Modules\System\App\Support\SystemI18n;
 use Starship\Core\Theme\Theme;
 use Starship\Core\Theme\ThemeLifecycle;
 use Starship\Core\Theme\ThemeManager;
@@ -108,6 +109,26 @@ class ThemeService
     protected function formatTheme(Theme $theme): array
     {
         $slug = $theme->slug();
+        $manifest = $theme->manifest();
+        $preferred = SystemI18n::preferredLocale(request()) ?? app()->getLocale();
+        $type = $theme->type();
+        $typeKey = 'system::messages.theme_types.'.$type;
+        $translatedType = __($typeKey);
+        $typeLabel = $translatedType !== $typeKey ? (string) $translatedType : $type;
+
+        $status = $theme->status();
+        $statusKey = 'system::messages.theme_status.'.$status;
+        $translatedStatus = __($statusKey);
+        $statusLabel = $translatedStatus !== $statusKey ? (string) $translatedStatus : $theme->statusLabel();
+        if ($theme->isActive() && $translatedStatus !== $statusKey) {
+            $statusLabel .= (string) __('system::messages.theme_status.active_suffix');
+        }
+
+        $titleMap = SystemI18n::extractManifestFieldMap($manifest, 'title', $theme->title());
+        $descriptionFallback = $theme->description() ?? '';
+        $descriptionMap = SystemI18n::extractManifestFieldMap($manifest, 'description', $descriptionFallback);
+        $description = SystemI18n::resolveManifestField($manifest, 'description', $descriptionFallback, $preferred);
+
         $protected = array_map(
             static fn ($s) => strtolower((string) $s),
             is_array(config('starship.protected_themes'))
@@ -118,14 +139,19 @@ class ThemeService
         return [
             'name' => $theme->name(),
             'slug' => $slug,
-            'title' => $theme->title(),
-            'type' => $theme->type(),
+            'title' => SystemI18n::resolveManifestField($manifest, 'title', $theme->title(), $preferred),
+            'type' => $type,
+            'type_label' => $typeLabel,
             'version' => $theme->version(),
-            'description' => $theme->description(),
+            'description' => $description !== '' ? $description : null,
+            'i18n' => [
+                'title' => $titleMap,
+                'description' => $descriptionMap,
+            ],
             'author' => $theme->author(),
             'directory' => $theme->directoryName(),
-            'status' => $theme->status(),
-            'status_label' => $theme->statusLabel(),
+            'status' => $status,
+            'status_label' => $statusLabel,
             'enabled' => $theme->isEnabled(),
             'installed' => $theme->isInstalled(),
             'is_active' => $theme->isActive(),
@@ -155,8 +181,13 @@ class ThemeService
 
     protected function relativeManifestPath(string $manifestPath): string
     {
-        $root = dirname(base_path());
+        $root = rtrim(str_replace('\\', '/', dirname(base_path())), '/').'/';
+        $normalized = str_replace('\\', '/', $manifestPath);
 
-        return str_replace('\\', '/', str_replace($root.DIRECTORY_SEPARATOR, '', $manifestPath));
+        if (stripos($normalized, $root) === 0) {
+            return substr($normalized, strlen($root));
+        }
+
+        return $normalized;
     }
 }
