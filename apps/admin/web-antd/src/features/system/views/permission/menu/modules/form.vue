@@ -182,7 +182,7 @@ async function mountDrawerForm(seq: number) {
       active_path: row.active_path ?? '',
       active_icon: row.active_icon ?? '',
       badge: row.badge ?? '',
-      badge_type: row.badge_type ?? undefined,
+      badge_type: row.badge_type || '',
       badge_variants: row.badge_variants ?? undefined,
       affix_tab: row.affix_tab === 1,
       component: row.component ?? '',
@@ -210,7 +210,7 @@ async function mountDrawerForm(seq: number) {
       active_path: '',
       active_icon: '',
       badge: '',
-      badge_type: undefined,
+      badge_type: '',
       badge_variants: undefined,
       affix_tab: false,
       component: '',
@@ -389,6 +389,17 @@ const [Drawer, drawerApi] = useVbenDrawer({
 .menu-drawer-form :deep(.ant-form-item-label) {
   flex: 0 0 100px;
   max-width: 100px;
+}
+
+/* 徽标类型按钮组：撑满列宽且三项等宽居中 */
+.menu-drawer-form :deep(.menu-badge-type-group) {
+  display: flex;
+  width: 100%;
+}
+
+.menu-drawer-form :deep(.menu-badge-type-group .ant-radio-button-wrapper) {
+  flex: 1 1 0%;
+  text-align: center;
 }
 
 /* 「其它设置」分割线：保持原宽度，改为 0.5px 视觉细线（消除 Antd translateY(50%) 的亚像素发虚） */

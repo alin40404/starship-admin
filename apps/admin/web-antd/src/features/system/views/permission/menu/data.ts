@@ -582,16 +582,18 @@ export function buildMenuFormSchema(params: {
       label: $t('permission.menu.status'),
     },
     {
-      component: 'Select',
+      component: 'RadioGroup',
       componentProps: {
-        allowClear: true,
-        class: 'w-full',
+        buttonStyle: 'solid',
+        class: 'menu-badge-type-group w-full',
+        optionType: 'button',
         options: [
+          { label: $t('permission.menu.badgeNone'), value: '' },
           { label: $t('permission.menu.badgeDot'), value: 'dot' },
           { label: $t('permission.menu.badgeText'), value: 'normal' },
         ],
-        placeholder: $t('ui.placeholder.select'),
       },
+      defaultValue: '',
       dependencies: {
         show: (values) => !typeIn(values, [3]),
         triggerFields: ['type'],
@@ -671,7 +673,7 @@ export function buildMenuFormSchema(params: {
       component: 'Textarea',
       componentProps: {
         class: 'w-full',
-        rows: 2,
+        rows: 4,
       },
       fieldName: 'remark',
       formItemClass: 'col-span-2 md:col-span-2 items-start',

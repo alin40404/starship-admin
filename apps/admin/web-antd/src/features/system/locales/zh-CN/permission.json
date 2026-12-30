@@ -135,6 +135,7 @@
     "icon": "图标",
     "activeIcon": "激活图标",
     "badgeType": "徽标类型",
+    "badgeNone": "无",
     "badgeDot": "圆点",
     "badgeText": "文字",
     "badge": "徽标内容",
