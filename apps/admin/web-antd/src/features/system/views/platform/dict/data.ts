@@ -124,6 +124,7 @@ export function useDictTypeColumns(
       width: 100,
     },
     {
+      align: 'left',
       field: 'remark',
       formatter: ({ cellValue }: { cellValue: DictTypeRow['remark'] }) =>
         cellValue ?? TABLE_CELL_EMPTY,
@@ -283,6 +284,7 @@ export function useDictItemColumns(
       width: 100,
     },
     {
+      align: 'left',
       field: 'remark',
       formatter: ({ cellValue }: { cellValue: DictItemRow['remark'] }) =>
         cellValue ?? TABLE_CELL_EMPTY,

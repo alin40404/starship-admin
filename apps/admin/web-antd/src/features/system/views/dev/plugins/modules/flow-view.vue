@@ -3,7 +3,7 @@ import type { PluginRow } from '#/features/system/api/dev-plugin';
 
 import { IconifyIcon } from '@vben/icons';
 
-import { Button, Tag } from 'ant-design-vue';
+import { Button, Popconfirm, Tag } from 'ant-design-vue';
 
 import {
   getPluginStatusLabel,
@@ -226,17 +226,32 @@ function isCardBusy(row: PluginRow) {
             >
               {{ $t('dev.shared.uninstall') }}
             </Button>
-            <Button
+            <Popconfirm
               v-if="canDelete(row)"
-              class="plugin-card__btn"
-              danger
-              :disabled="isCardBusyOther(row, 'delete')"
-              :loading="isActionLoading(row, 'delete')"
-              size="small"
-              @click="emit('action', 'delete', row)"
+              :cancel-text="$t('common.cancel')"
+              :description="
+                $t('dev.plugins.deleteConfirm', [row.title || row.name])
+              "
+              :disabled="
+                isCardBusyOther(row, 'delete') || isActionLoading(row, 'delete')
+              "
+              :ok-text="$t('common.delete')"
+              ok-type="danger"
+              :overlay-style="{ maxWidth: '300px' }"
+              placement="topRight"
+              :title="$t('dev.plugins.deleteTitle')"
+              @confirm="emit('action', 'delete', row)"
             >
-              {{ $t('dev.plugins.delete') }}
-            </Button>
+              <Button
+                class="plugin-card__btn"
+                danger
+                :disabled="isCardBusyOther(row, 'delete')"
+                :loading="isActionLoading(row, 'delete')"
+                size="small"
+              >
+                {{ $t('dev.plugins.delete') }}
+              </Button>
+            </Popconfirm>
           </div>
         </div>
       </article>

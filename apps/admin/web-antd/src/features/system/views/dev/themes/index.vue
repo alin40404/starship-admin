@@ -208,18 +208,12 @@ function onAction(code: string, row: ThemeRow) {
   }
 
   if (code === 'delete') {
-    confirmAction(
-      $t('dev.themes.deleteTitle'),
-      $t('dev.themes.deleteConfirm', [row.title]),
-      async () => {
-        await runAction(
-          row.slug,
-          'delete',
-          () => deleteTheme(row.slug),
-          $t('dev.themes.deleteSuccess'),
-          { closeDetailSlug: row.slug },
-        );
-      },
+    void runAction(
+      row.slug,
+      'delete',
+      () => deleteTheme(row.slug),
+      $t('dev.themes.deleteSuccess'),
+      { closeDetailSlug: row.slug },
     );
   }
 }

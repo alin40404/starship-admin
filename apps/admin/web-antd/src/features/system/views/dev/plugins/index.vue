@@ -256,18 +256,12 @@ function onAction(code: string, row: PluginRow) {
   }
 
   if (code === 'delete') {
-    confirmAction(
-      $t('dev.plugins.deleteTitle'),
-      $t('dev.plugins.deleteConfirm', [row.title || row.name]),
-      async () => {
-        await runAction(
-          row.slug,
-          'delete',
-          () => deletePlugin(row.slug),
-          $t('dev.plugins.deleteSuccess'),
-          { closeDetailSlug: row.slug },
-        );
-      },
+    void runAction(
+      row.slug,
+      'delete',
+      () => deletePlugin(row.slug),
+      $t('dev.plugins.deleteSuccess'),
+      { closeDetailSlug: row.slug },
     );
   }
 }

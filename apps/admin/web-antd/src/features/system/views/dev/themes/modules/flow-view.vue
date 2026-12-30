@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { ThemeRow } from '#/features/system/api/dev-theme';
 
-import { Button, Tag } from 'ant-design-vue';
+import { Button, Popconfirm, Tag } from 'ant-design-vue';
 
 import {
   getThemeStatusLabel,
@@ -193,17 +193,31 @@ function isCardBusyOther(row: ThemeRow, code: string) {
               >
                 {{ $t('dev.shared.uninstall') }}
               </Button>
-              <Button
+              <Popconfirm
                 v-if="canDelete(row)"
-                class="theme-card__btn"
-                danger
-                :disabled="isCardBusyOther(row, 'delete')"
-                :loading="isActionLoading(row, 'delete')"
-                size="small"
-                @click="emit('action', 'delete', row)"
+                :cancel-text="$t('common.cancel')"
+                :description="$t('dev.themes.deleteConfirm', [row.title])"
+                :disabled="
+                  isCardBusyOther(row, 'delete') ||
+                  isActionLoading(row, 'delete')
+                "
+                :ok-text="$t('common.delete')"
+                ok-type="danger"
+                :overlay-style="{ maxWidth: '300px' }"
+                placement="topRight"
+                :title="$t('dev.themes.deleteTitle')"
+                @confirm="emit('action', 'delete', row)"
               >
-                {{ $t('dev.themes.delete') }}
-              </Button>
+                <Button
+                  class="theme-card__btn"
+                  danger
+                  :disabled="isCardBusyOther(row, 'delete')"
+                  :loading="isActionLoading(row, 'delete')"
+                  size="small"
+                >
+                  {{ $t('dev.themes.delete') }}
+                </Button>
+              </Popconfirm>
             </div>
           </div>
         </div>

@@ -7,7 +7,7 @@ import { useVbenModal } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/icons';
 import { formatDateTime } from '@vben/utils';
 
-import { Button, message, Tag } from 'ant-design-vue';
+import { Button, message, Popconfirm, Tag } from 'ant-design-vue';
 
 import { fetchTheme } from '#/features/system/api/dev-theme';
 import {
@@ -117,6 +117,14 @@ function isOtherActionBusy(code: string) {
     detail.value &&
       props.busyActions?.[detail.value.slug] &&
       props.busyActions[detail.value.slug] !== code,
+  );
+}
+
+function getPopconfirmContainer(trigger: HTMLElement) {
+  return (
+    (trigger.closest('[data-dismissable-layer]') as HTMLElement | null) ??
+    trigger.parentElement ??
+    document.body
   );
 }
 
@@ -304,15 +312,27 @@ defineExpose({ close, closeIfOpen, open: show, refreshIfOpen });
       <div class="detail-footer">
         <Button @click="close">{{ $t('common.close') }}</Button>
         <div v-if="detail" class="detail-footer__actions">
-          <Button
+          <Popconfirm
             v-if="canDelete(detail)"
-            danger
-            :disabled="isOtherActionBusy('delete')"
-            :loading="isActionLoading('delete')"
-            @click="emitAction('delete')"
+            :cancel-text="$t('common.cancel')"
+            :description="$t('dev.themes.deleteConfirm', [detail.title])"
+            :disabled="isOtherActionBusy('delete') || isActionLoading('delete')"
+            :get-popup-container="getPopconfirmContainer"
+            :ok-text="$t('common.delete')"
+            ok-type="danger"
+            :overlay-style="{ maxWidth: '300px', zIndex: 2500 }"
+            placement="topRight"
+            :title="$t('dev.themes.deleteTitle')"
+            @confirm="emitAction('delete')"
           >
-            {{ $t('dev.themes.delete') }}
-          </Button>
+            <Button
+              danger
+              :disabled="isOtherActionBusy('delete')"
+              :loading="isActionLoading('delete')"
+            >
+              {{ $t('dev.themes.delete') }}
+            </Button>
+          </Popconfirm>
           <Button
             v-if="canUninstall(detail)"
             danger
