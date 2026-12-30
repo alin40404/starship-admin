@@ -1,8 +1,10 @@
 import {
+  availableAdminLanguages,
   i18n,
   loadLocaleMessages,
   loadLocalesMap,
   loadLocalesMapFromDir,
+  setAvailableAdminLanguages,
   setupI18n,
 } from './i18n';
 
@@ -12,13 +14,16 @@ const $te = i18n.global.te;
 export {
   $t,
   $te,
+  availableAdminLanguages,
   i18n,
   loadLocaleMessages,
   loadLocalesMap,
   loadLocalesMapFromDir,
+  setAvailableAdminLanguages,
   setupI18n,
 };
 export {
+  type AdminLanguageOption,
   type ImportLocaleFn,
   type LocaleSetupOptions,
   type SupportedLanguagesType,

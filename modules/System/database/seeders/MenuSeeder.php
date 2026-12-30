@@ -11,6 +11,7 @@ use Modules\System\App\Support\CategoryPermissions;
 use Modules\System\App\Support\ConfigPermissions;
 use Modules\System\App\Support\DepartmentPermissions;
 use Modules\System\App\Support\DictPermissions;
+use Modules\System\App\Support\LanguagePermissions;
 use Modules\System\App\Support\MenuPermissions;
 use Modules\System\App\Support\ModulePermissions;
 use Modules\System\App\Support\PersonalPermissionPermissions;
@@ -39,6 +40,7 @@ class MenuSeeder extends Seeder
             $this->ensureThemeMgmtMenu();
             $this->ensureThemeButtonPermissions();
             $this->ensurePersonalPermissionMenu();
+            $this->ensureLanguageMgmtMenu();
 
             return;
         }
@@ -484,6 +486,36 @@ class MenuSeeder extends Seeder
             ]);
         }
 
+        $languageMgmt = Menu::query()->create([
+            'parent_id' => $platform->id,
+            'type' => 2,
+            'name' => 'LanguageMgmt',
+            'title' => '语言管理',
+            'path' => '/platform/languages',
+            'component' => $this->defaultComponentForMenuPath('/platform/languages'),
+            'permission' => 'system.languages',
+            'icon' => 'ep:chat-dot-round',
+            'sort' => 306,
+            'other_settings' => $this->menuOther(1, 1),
+            'status' => 1,
+        ]);
+
+        foreach (LanguagePermissions::buttonDefinitions() as $btn) {
+            Menu::query()->create([
+                'parent_id' => $languageMgmt->id,
+                'type' => 3,
+                'name' => $btn['name'],
+                'title' => $btn['title'],
+                'path' => null,
+                'component' => null,
+                'permission' => $btn['permission'],
+                'icon' => null,
+                'sort' => $btn['sort'],
+                'other_settings' => $this->menuOther(0),
+                'status' => 1,
+            ]);
+        }
+
         $monitor = Menu::query()->create([
             'parent_id' => 0,
             'type' => 1,
@@ -794,6 +826,71 @@ class MenuSeeder extends Seeder
 
             $button = Menu::query()->create([
                 'parent_id' => $personalPermMenu->id,
+                'type' => 3,
+                'name' => $btn['name'],
+                'title' => $btn['title'],
+                'path' => null,
+                'component' => null,
+                'permission' => $btn['permission'],
+                'icon' => null,
+                'sort' => $btn['sort'],
+                'other_settings' => $this->menuOther(0),
+                'status' => 1,
+            ]);
+            $menuIds[] = (int) $button->id;
+        }
+
+        if ($menuIds === []) {
+            return;
+        }
+
+        $role = Role::query()->where('code', 'super_admin')->first();
+        if ($role !== null) {
+            $role->menus()->syncWithoutDetaching($menuIds);
+        }
+    }
+
+    /**
+     * 已有菜单库时补齐语言管理菜单与按钮权限（避免全量重种）。
+     */
+    protected function ensureLanguageMgmtMenu(): void
+    {
+        $menuIds = [];
+        $languageMenu = Menu::query()->where('path', '/platform/languages')->first();
+
+        if ($languageMenu === null) {
+            $platform = Menu::query()->where('name', 'Platform')->where('path', '/platform')->first();
+            if ($platform === null) {
+                return;
+            }
+
+            $languageMenu = Menu::query()->create([
+                'parent_id' => $platform->id,
+                'type' => 2,
+                'name' => 'LanguageMgmt',
+                'title' => '语言管理',
+                'path' => '/platform/languages',
+                'component' => $this->defaultComponentForMenuPath('/platform/languages'),
+                'permission' => 'system.languages',
+                'icon' => 'ep:chat-dot-round',
+                'sort' => 306,
+                'other_settings' => $this->menuOther(1, 1),
+                'status' => 1,
+            ]);
+            $menuIds[] = (int) $languageMenu->id;
+        }
+
+        foreach (LanguagePermissions::buttonDefinitions() as $btn) {
+            $existing = Menu::query()
+                ->where('parent_id', $languageMenu->id)
+                ->where('permission', $btn['permission'])
+                ->first();
+            if ($existing !== null) {
+                continue;
+            }
+
+            $button = Menu::query()->create([
+                'parent_id' => $languageMenu->id,
                 'type' => 3,
                 'name' => $btn['name'],
                 'title' => $btn['title'],

@@ -5,6 +5,8 @@ namespace Modules\System\App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\View;
+use Modules\System\App\Support\SystemI18n;
 use Symfony\Component\HttpFoundation\Response;
 
 final class SetLocale
@@ -14,36 +16,55 @@ final class SetLocale
      */
     public function handle(Request $request, Closure $next): Response
     {
-        App::setLocale($this->resolveLocale($request));
+        $isAdminApi = $this->isAdminApiRequest($request);
+        $current = $this->resolveLanguage($request, ! $isAdminApi);
+        $laravelLocale = (string) (($current['laravel_locale'] ?? '') ?: 'zh_CN');
+
+        App::setLocale($laravelLocale);
+
+        // 将当前语言（含 direction）与前台可见语言列表共享给全部 Blade 视图
+        if (! $isAdminApi) {
+            View::share([
+                'currentLanguage' => $current,
+                'portalLanguages' => SystemI18n::portalLanguages()->values()->all(),
+            ]);
+        }
 
         return $next($request);
     }
 
-    protected function resolveLocale(Request $request): string
+    /**
+     * @return array<string, mixed>
+     */
+    protected function resolveLanguage(Request $request, bool $portalOnly): array
     {
-        $allowed = $this->allowedLocales();
-
         // admin-api：只认 Accept-Language，避免前台 /locale 写入的 cookie/session 盖过管理端语言
-        if ($this->isAdminApiRequest($request)) {
-            return $this->fromAcceptLanguage($request, $allowed)
-                ?? $this->fallbackLocale($allowed);
+        if (! $portalOnly) {
+            return $this->fromAcceptLanguage($request, false)
+                ?? SystemI18n::defaultLanguage(false);
         }
 
-        // 前台 web：cookie → session → Accept-Language → 默认
+        // 前台 web / 公开 api：cookie → session → Accept-Language → 默认
         $cookieLocale = $request->cookie('locale');
-        if (is_string($cookieLocale) && in_array($cookieLocale, $allowed, true)) {
-            return $cookieLocale;
+        if (is_string($cookieLocale) && $cookieLocale !== '') {
+            $matched = SystemI18n::findByIdentifier($cookieLocale, true);
+            if ($matched !== null) {
+                return $matched;
+            }
         }
 
         if ($request->hasSession()) {
             $sessionLocale = $request->session()->get('locale');
-            if (is_string($sessionLocale) && in_array($sessionLocale, $allowed, true)) {
-                return $sessionLocale;
+            if (is_string($sessionLocale) && $sessionLocale !== '') {
+                $matched = SystemI18n::findByIdentifier($sessionLocale, true);
+                if ($matched !== null) {
+                    return $matched;
+                }
             }
         }
 
-        return $this->fromAcceptLanguage($request, $allowed)
-            ?? $this->fallbackLocale($allowed);
+        return $this->fromAcceptLanguage($request, true)
+            ?? SystemI18n::defaultLanguage(true);
     }
 
     protected function isAdminApiRequest(Request $request): bool
@@ -52,47 +73,17 @@ final class SetLocale
     }
 
     /**
-     * @param  list<string>  $allowed
+     * @return array<string, mixed>|null
      */
-    protected function fromAcceptLanguage(Request $request, array $allowed): ?string
+    protected function fromAcceptLanguage(Request $request, bool $portalOnly): ?array
     {
-        $header = (string) $request->header('Accept-Language', '');
-        $primary = trim(explode(',', $header)[0] ?? '');
-        $primary = trim(explode(';', $primary)[0] ?? '');
-
-        $fromHeader = match ($primary) {
-            'zh-CN', 'zh_CN', 'zh' => 'zh_CN',
-            'en-US', 'en_US', 'en' => 'en',
-            default => null,
-        };
-
-        if ($fromHeader !== null && in_array($fromHeader, $allowed, true)) {
-            return $fromHeader;
+        foreach (SystemI18n::parseAcceptLanguage($request) as $tag) {
+            $matched = SystemI18n::findByIdentifier($tag, $portalOnly, true);
+            if ($matched !== null) {
+                return $matched;
+            }
         }
 
         return null;
-    }
-
-    /**
-     * @param  list<string>  $allowed
-     */
-    protected function fallbackLocale(array $allowed): string
-    {
-        $fallback = (string) config('app.locale', 'zh_CN');
-
-        return in_array($fallback, $allowed, true) ? $fallback : ($allowed[0] ?? 'zh_CN');
-    }
-
-    /**
-     * @return list<string>
-     */
-    protected function allowedLocales(): array
-    {
-        $locales = config('system.locales', ['zh_CN', 'en']);
-
-        return array_values(array_filter(
-            is_array($locales) ? $locales : ['zh_CN', 'en'],
-            static fn ($item) => is_string($item) && $item !== '',
-        ));
     }
 }

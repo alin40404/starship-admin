@@ -152,4 +152,12 @@ async function setupI18n(app: App, options: LocaleSetupOptions = {}) {
   });
 }
 
-export { $t, antdLocale, setupI18n };
+/**
+ * 返回前端已内置完整 UI 语言包（shell/langs）的语言码列表，
+ * 用于与后端已启用语言取交集，避免管理端切出残缺页面。
+ */
+function getBuiltinUiLocales(): string[] {
+  return Object.keys(shellLocalesMap);
+}
+
+export { $t, antdLocale, getBuiltinUiLocales, setupI18n };

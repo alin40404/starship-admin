@@ -104,4 +104,11 @@ return [
     'sms_login_disabled' => '手机号验证码登录未开启',
     'sms_provider_unsupported' => '不支持的短信服务商',
     'payment_plugin_required' => '请安装并启用支付插件（如 PaymentWechat）',
+    'i18n_required' => '请填写:lang内容',
+    'i18n_max' => ':lang内容不能超过 :max 个字符',
+    'language_version_conflict' => '语言配置已被他人修改，请刷新后重试',
+    'language_default_cannot_unset' => '请先将其他语言设为默认语言',
+    'language_default_cannot_disable' => '默认语言不允许停用',
+    'language_default_cannot_hide_portal' => '默认语言必须保持前台可见',
+    'language_portal_requires_enabled' => '请先启用该语言，再开放前台可见',
 ];

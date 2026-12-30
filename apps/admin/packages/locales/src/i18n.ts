@@ -2,13 +2,14 @@ import type { App } from 'vue';
 import type { Locale } from 'vue-i18n';
 
 import type {
+  AdminLanguageOption,
   ImportLocaleFn,
   LoadMessageFn,
   LocaleSetupOptions,
   SupportedLanguagesType,
 } from './typing';
 
-import { unref } from 'vue';
+import { ref, unref } from 'vue';
 import { createI18n } from 'vue-i18n';
 
 import { useSimpleLocale } from '@vben-core/composables';
@@ -29,6 +30,27 @@ const localesMap = loadLocalesMapFromDir(
   modules,
 );
 let loadMessages: LoadMessageFn;
+
+/** 后台右上角 / 登录页可切换语言（由应用启动时取「后端已启用 ∩ 前端内置 UI 包」交集注入） */
+const availableAdminLanguages = ref<AdminLanguageOption[]>([]);
+
+function setAvailableAdminLanguages(items: AdminLanguageOption[]) {
+  availableAdminLanguages.value = items;
+}
+
+function resolveHtmlDirection(locale: Locale): 'ltr' | 'rtl' {
+  const matched = availableAdminLanguages.value.find(
+    (item) => item.value === locale,
+  );
+  if (matched?.direction === 'rtl') {
+    return 'rtl';
+  }
+  const lower = String(locale).toLowerCase();
+  if (lower.startsWith('ar') || lower.startsWith('he') || lower.startsWith('fa')) {
+    return 'rtl';
+  }
+  return 'ltr';
+}
 
 /**
  * Load locale modules
@@ -192,7 +214,9 @@ function nestDottedLocaleKeys(
 function setI18nLanguage(locale: Locale) {
   i18n.global.locale.value = locale;
 
-  document?.querySelector('html')?.setAttribute('lang', locale);
+  const html = document?.querySelector('html');
+  html?.setAttribute('lang', locale);
+  html?.setAttribute('dir', resolveHtmlDirection(locale));
 }
 
 async function setupI18n(app: App, options: LocaleSetupOptions = {}) {
@@ -235,9 +259,11 @@ async function loadLocaleMessages(lang: SupportedLanguagesType) {
 }
 
 export {
+  availableAdminLanguages,
   i18n,
   loadLocaleMessages,
   loadLocalesMap,
   loadLocalesMapFromDir,
+  setAvailableAdminLanguages,
   setupI18n,
 };

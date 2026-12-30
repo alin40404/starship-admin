@@ -6,23 +6,25 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Cookie;
+use Modules\System\App\Support\SystemI18n;
 
 class LocaleController extends Controller
 {
     public function __invoke(Request $request, string $locale): RedirectResponse
     {
-        $allowed = config('system.locales', ['zh_CN', 'en']);
-        if (! is_array($allowed) || ! in_array($locale, $allowed, true)) {
+        $matched = SystemI18n::findByIdentifier($locale, true);
+        if ($matched === null) {
             abort(404);
         }
 
-        $request->session()->put('locale', $locale);
+        $canonicalCode = (string) ($matched['code'] ?? 'zh-CN');
+        $request->session()->put('locale', $canonicalCode);
 
         $minutes = 60 * 24 * 365;
 
         return redirect()
             ->to($this->safeBackUrl($request))
-            ->withCookie(Cookie::make('locale', $locale, $minutes));
+            ->withCookie(Cookie::make('locale', $canonicalCode, $minutes));
     }
 
     protected function safeBackUrl(Request $request): string

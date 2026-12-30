@@ -19,7 +19,7 @@ Theme 是展示层扩展。
 
 > MVP 渲染使用 Blade（`ThemeLoader` + `theme::` 命名空间）；Vue 前台属后续能力，不在当前 Demo 范围。
 >
-> 语言列表与切换入口属于 System 模块（`config('system.locales')`、`GET /locale/{locale}`），不在 Core pack。Core 仅通过 `ThemeLoader` 注册当前主题的 `lang/` 为 `theme::` 命名空间；UI 文案放在各主题 `lang/{locale}/`。
+> 语言列表与切换入口属于 System 模块（统一由 `languages` 表与 `SystemI18n` 动态管理，提供 `GET /api/system/languages`、`GET /locale/{locale}`），不在 Core pack。Core 仅通过 `ThemeLoader` 注册当前主题的 `lang/` 为 `theme::` 命名空间；UI 文案放在各主题 `lang/{locale}/`，布局与切换器通过视图共享的 `$currentLanguage`（含 `code`、`direction`）和 `$portalLanguages`（含 `native_name`）动态渲染。
 
 ------------------------------------------------------------------------
 

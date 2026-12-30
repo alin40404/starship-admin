@@ -1,4 +1,10 @@
-export type SupportedLanguagesType = 'en-US' | 'zh-CN';
+export type SupportedLanguagesType = 'en-US' | 'zh-CN' | (string & {});
+
+export interface AdminLanguageOption {
+  direction?: 'ltr' | 'rtl';
+  label: string;
+  value: string;
+}
 
 export type ImportLocaleFn = () => Promise<{ default: Record<string, string> }>;
 

@@ -104,4 +104,11 @@ return [
     'sms_login_disabled' => 'SMS code login is disabled',
     'sms_provider_unsupported' => 'Unsupported SMS provider',
     'payment_plugin_required' => 'Please install and enable a payment plugin (e.g. PaymentWechat)',
+    'i18n_required' => 'Please enter content for :lang',
+    'i18n_max' => ':lang content may not exceed :max characters',
+    'language_version_conflict' => 'This language configuration has been modified. Please refresh and try again.',
+    'language_default_cannot_unset' => 'Please set another language as default first.',
+    'language_default_cannot_disable' => 'The default language cannot be disabled.',
+    'language_default_cannot_hide_portal' => 'The default language must remain visible on the portal.',
+    'language_portal_requires_enabled' => 'Please enable this language before exposing it to the portal.',
 ];
