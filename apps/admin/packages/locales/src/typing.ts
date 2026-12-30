@@ -2,6 +2,7 @@ export type SupportedLanguagesType = 'en-US' | 'zh-CN' | (string & {});
 
 export interface AdminLanguageOption {
   direction?: 'ltr' | 'rtl';
+  fallbackCode?: null | string;
   label: string;
   value: string;
 }

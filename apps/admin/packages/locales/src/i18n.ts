@@ -31,11 +31,60 @@ const localesMap = loadLocalesMapFromDir(
 );
 let loadMessages: LoadMessageFn;
 
-/** 后台右上角 / 登录页可切换语言（由应用启动时取「后端已启用 ∩ 前端内置 UI 包」交集注入） */
+/** 后台右上角 / 登录页可切换语言（由应用启动时注入全部已启用语言） */
 const availableAdminLanguages = ref<AdminLanguageOption[]>([]);
 
 function setAvailableAdminLanguages(items: AdminLanguageOption[]) {
   availableAdminLanguages.value = items;
+}
+
+/**
+ * 为尚未内置完整前端 UI 语言包的语言解析回退语言：
+ * 精确命中 -> fallbackCode 链 -> 主语言前缀匹配 -> zh-CN -> en-US -> 首项。
+ */
+function resolveUiFallbackLocale(
+  lang: string,
+  availableKeys: string[],
+): string {
+  const keySet = new Set(availableKeys);
+  if (keySet.has(lang)) {
+    return lang;
+  }
+
+  const visited = new Set<string>([lang]);
+  let cursor = availableAdminLanguages.value.find(
+    (item) => item.value === lang,
+  )?.fallbackCode;
+  for (let step = 0; step < 6 && cursor; step++) {
+    if (keySet.has(cursor)) {
+      return cursor;
+    }
+    if (visited.has(cursor)) {
+      break;
+    }
+    visited.add(cursor);
+    cursor = availableAdminLanguages.value.find(
+      (item) => item.value === cursor,
+    )?.fallbackCode;
+  }
+
+  const prefix = String(lang).split(/[-_]/)[0]?.toLowerCase() ?? '';
+  if (prefix) {
+    const matched = availableKeys.find(
+      (key) => key.split(/[-_]/)[0]?.toLowerCase() === prefix,
+    );
+    if (matched) {
+      return matched;
+    }
+  }
+
+  if (keySet.has('zh-CN')) {
+    return 'zh-CN';
+  }
+  if (keySet.has('en-US')) {
+    return 'en-US';
+  }
+  return availableKeys[0] ?? 'zh-CN';
 }
 
 function resolveHtmlDirection(locale: Locale): 'ltr' | 'rtl' {
@@ -240,20 +289,46 @@ async function setupI18n(app: App, options: LocaleSetupOptions = {}) {
  * Load locale messages
  * @param lang
  */
-async function loadLocaleMessages(lang: SupportedLanguagesType) {
-  if (unref(i18n.global.locale) === lang) {
+async function loadLocaleMessages(
+  lang: SupportedLanguagesType,
+  force = false,
+) {
+  const existingMessage = i18n.global.getLocaleMessage(lang);
+  if (
+    !force &&
+    unref(i18n.global.locale) === lang &&
+    existingMessage &&
+    Object.keys(existingMessage).length > 0
+  ) {
     return setI18nLanguage(lang);
   }
-  setSimpleLocale(lang);
 
-  const message = await localesMap[lang]?.();
+  const uiFallback = resolveUiFallbackLocale(lang, Object.keys(localesMap));
+  setSimpleLocale(uiFallback === 'en-US' ? 'en-US' : 'zh-CN');
 
-  if (message?.default) {
-    i18n.global.setLocaleMessage(lang, message.default);
+  const [fallbackMessage, exactMessage] = await Promise.all([
+    localesMap[uiFallback]?.(),
+    uiFallback === lang ? Promise.resolve(undefined) : localesMap[lang]?.(),
+  ]);
+
+  const fallbackDefault = (fallbackMessage?.default ?? {}) as Record<
+    string,
+    unknown
+  >;
+  const exactDefault = (exactMessage?.default ?? {}) as Record<string, unknown>;
+  const baseMessage =
+    uiFallback === lang
+      ? fallbackDefault
+      : deepMergeLocale(fallbackDefault, exactDefault);
+
+  if (Object.keys(baseMessage).length > 0) {
+    i18n.global.setLocaleMessage(lang, baseMessage);
   }
 
   const mergeMessage = await loadMessages(lang);
-  i18n.global.mergeLocaleMessage(lang, mergeMessage);
+  if (mergeMessage && Object.keys(mergeMessage).length > 0) {
+    i18n.global.mergeLocaleMessage(lang, mergeMessage);
+  }
 
   return setI18nLanguage(lang);
 }
@@ -264,6 +339,7 @@ export {
   loadLocaleMessages,
   loadLocalesMap,
   loadLocalesMapFromDir,
+  resolveUiFallbackLocale,
   setAvailableAdminLanguages,
   setupI18n,
 };

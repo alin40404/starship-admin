@@ -13,9 +13,12 @@ import { Button, message, Modal } from 'ant-design-vue';
 import { useResponsiveCrud } from '#/adapter/mobile-list';
 import { ensureActiveLanguages } from '#/composables/use-active-languages';
 import {
+  batchDeleteLanguages,
   batchUpdateLanguageStatus,
+  deleteLanguage,
   fetchLanguagePage,
   updateLanguagePortalStatus,
+  updateLanguageSort,
   updateLanguageStatus,
 } from '#/features/system/api/language';
 import { LANGUAGE_PERMISSIONS } from '#/features/system/constants/language-permissions';
@@ -44,7 +47,23 @@ function onEdit(row: LanguageRow) {
 }
 
 function onActionClick({ code, row }: OnActionClickParams<LanguageRow>) {
-  if (code === 'edit') onEdit(row);
+  if (code === 'edit') {
+    onEdit(row);
+  } else if (code === 'delete') {
+    void onDelete(row);
+  }
+}
+
+async function onDelete(row: LanguageRow) {
+  if (row.is_default === 1) {
+    message.warning($t('system.language.defaultCannotDelete'));
+    return;
+  }
+  await deleteLanguage(row.id);
+  void ensureActiveLanguages(true);
+  message.success($t('crud.deleted'));
+  clearSelection();
+  reload();
 }
 
 async function onStatusBeforeChange(newVal: number, row: LanguageRow) {
@@ -97,9 +116,55 @@ const [CrudView, crudApi] = useResponsiveCrud<LanguageRow>({
     schema: useGridFormSchema(),
     submitOnChange: true,
   },
+  gridEvents: {
+    async editClosed({
+      column,
+      row,
+    }: {
+      column: { field: string };
+      row: LanguageRow;
+    }) {
+      if (column.field !== 'sort') {
+        return;
+      }
+      const grid = crudApi.gridApi.grid;
+      if (!grid?.isUpdateByRow?.(row)) {
+        return;
+      }
+
+      const sort = Number(row.sort);
+      if (!Number.isFinite(sort) || sort < 0 || !Number.isInteger(sort)) {
+        message.warning($t('system.language.sortInvalid'));
+        await reload();
+        return;
+      }
+
+      crudApi.gridApi.setLoading(true);
+      try {
+        await updateLanguageSort(row.id, sort);
+        void ensureActiveLanguages(true);
+        message.success($t('system.language.sortUpdated'));
+        await reload();
+      } catch {
+        await reload();
+      } finally {
+        crudApi.gridApi.setLoading(false);
+      }
+    },
+  },
   gridOptions: {
     checkboxConfig: { highlight: true },
     columns: columns as VxeTableGridOptions<LanguageRow>['columns'],
+    editConfig: {
+      beforeEditMethod({ column }) {
+        return (
+          column.field === 'sort' &&
+          access.can(LANGUAGE_PERMISSIONS.SORT)
+        );
+      },
+      mode: 'cell',
+      trigger: 'dblclick',
+    },
     height: 'auto',
     keepSource: true,
     proxyConfig: {
@@ -158,6 +223,9 @@ const [CrudView, crudApi] = useResponsiveCrud<LanguageRow>({
 
 const { clearSelection, reload, selectedRows } = crudApi;
 
+const deleteTargetRows = computed(() =>
+  selectedRows.value.filter((row) => row.is_default !== 1),
+);
 const enableTargetRows = computed(() =>
   selectedRows.value.filter((row) => Number(row.enabled) !== 1),
 );
@@ -166,6 +234,25 @@ const disableTargetRows = computed(() =>
     (row) => Number(row.enabled) !== 0 && row.is_default !== 1,
   ),
 );
+
+function onBatchDelete() {
+  const ids = deleteTargetRows.value.map((row) => row.id);
+  if (ids.length === 0) return;
+  Modal.confirm({
+    cancelText: $t('common.cancel'),
+    content: $t('system.language.batchDeleteConfirm', [ids.length]),
+    okText: $t('common.delete'),
+    okType: 'danger',
+    title: $t('system.shared.batchDelete'),
+    async onOk() {
+      await batchDeleteLanguages(ids);
+      void ensureActiveLanguages(true);
+      message.success($t('crud.batchDeleted'));
+      clearSelection();
+      reload();
+    },
+  });
+}
 
 function onBatchStatus(enabled: 0 | 1) {
   const targets =
@@ -199,9 +286,23 @@ function onBatchStatus(enabled: 0 | 1) {
       <template #toolbar-actions>
         <div v-if="selectedRows.length > 0" class="vxe-grid-batch-toolbar">
           <Button
+            v-if="hasAccessByCodes([LANGUAGE_PERMISSIONS.BATCH_DELETE])"
+            :disabled="deleteTargetRows.length === 0"
+            danger
+            @click="onBatchDelete"
+          >
+            {{
+              formatBatchActionLabel(
+                'system.shared.batchDelete',
+                'system.shared.batchDeleteWithCount',
+                deleteTargetRows.length,
+              )
+            }}
+          </Button>
+          <Button
             v-if="hasAccessByCodes([LANGUAGE_PERMISSIONS.BATCH_STATUS])"
             :disabled="enableTargetRows.length === 0"
-            class="batch-btn-enable"
+            class="batch-btn-enable ml-2"
             @click="onBatchStatus(1)"
           >
             {{
@@ -242,3 +343,10 @@ function onBatchStatus(enabled: 0 | 1) {
     </CrudView>
   </Page>
 </template>
+
+<style lang="scss">
+/** 排序列：提示可双击编辑 */
+.vxe-grid .language-sort-editable-col {
+  cursor: pointer;
+}
+</style>

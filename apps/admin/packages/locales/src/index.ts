@@ -4,6 +4,7 @@ import {
   loadLocaleMessages,
   loadLocalesMap,
   loadLocalesMapFromDir,
+  resolveUiFallbackLocale,
   setAvailableAdminLanguages,
   setupI18n,
 } from './i18n';
@@ -19,6 +20,7 @@ export {
   loadLocaleMessages,
   loadLocalesMap,
   loadLocalesMapFromDir,
+  resolveUiFallbackLocale,
   setAvailableAdminLanguages,
   setupI18n,
 };

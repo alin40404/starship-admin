@@ -95,3 +95,17 @@ export function batchUpdateLanguageStatus(ids: number[], enabled: 0 | 1) {
     ids,
   });
 }
+
+export function updateLanguageSort(id: number, sort: number) {
+  return requestClient.post<LanguageRow>(`/system/languages/${id}/sort`, {
+    sort,
+  });
+}
+
+export function deleteLanguage(id: number) {
+  return requestClient.post<null>(`/system/languages/${id}/delete`);
+}
+
+export function batchDeleteLanguages(ids: number[]) {
+  return requestClient.post<null>('/system/languages/batch-delete', { ids });
+}

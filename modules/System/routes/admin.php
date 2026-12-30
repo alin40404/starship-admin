@@ -315,18 +315,26 @@ Route::middleware(['api', 'admin.installed', 'admin.forbidden_ip', 'admin.mainte
             ->middleware('admin.permission:'.LanguagePermissions::CREATE);
         Route::post('languages/batch-status', [LanguageController::class, 'batchUpdateStatus'])
             ->middleware('admin.permission:'.LanguagePermissions::BATCH_STATUS);
+        Route::post('languages/batch-delete', [LanguageController::class, 'batchDestroy'])
+            ->middleware('admin.permission:'.LanguagePermissions::BATCH_DELETE);
         Route::get('languages/{id}', [LanguageController::class, 'show'])
             ->whereNumber('id')
             ->middleware('admin.permission:'.LanguagePermissions::QUERY);
-        Route::post('languages/{id}', [LanguageController::class, 'update'])
+        Route::post('languages/{id}/sort', [LanguageController::class, 'updateSort'])
             ->whereNumber('id')
-            ->middleware('admin.permission:'.LanguagePermissions::UPDATE);
+            ->middleware('admin.permission:'.LanguagePermissions::SORT);
         Route::post('languages/{id}/status', [LanguageController::class, 'updateStatus'])
             ->whereNumber('id')
             ->middleware('admin.permission:'.LanguagePermissions::STATUS);
         Route::post('languages/{id}/portal-status', [LanguageController::class, 'updatePortalStatus'])
             ->whereNumber('id')
             ->middleware('admin.permission:'.LanguagePermissions::STATUS);
+        Route::post('languages/{id}/delete', [LanguageController::class, 'destroy'])
+            ->whereNumber('id')
+            ->middleware('admin.permission:'.LanguagePermissions::DELETE);
+        Route::post('languages/{id}', [LanguageController::class, 'update'])
+            ->whereNumber('id')
+            ->middleware('admin.permission:'.LanguagePermissions::UPDATE);
     });
 
     // --- start: 代码生成 CRUD（admin-generator/*） ---

@@ -178,4 +178,113 @@ class LanguageFeatureTest extends TestCase
         // 未配置的法语回退默认语言 zh-CN
         $this->assertSame('新加坡', SystemI18n::resolve($map, 'fr-FR'));
     }
+
+    public function test_sort_and_delete_protection_with_fallback_cleanup(): void
+    {
+        $headers = $this->asSuperAdmin();
+
+        $zhCn = Language::query()->where('code', 'zh-CN')->firstOrFail();
+
+        // 默认语言禁止单个删除或包含在批量删除中
+        $this->withHeaders($headers)
+            ->postJson("/admin-api/system/languages/{$zhCn->id}/delete")
+            ->assertStatus(422);
+
+        $ms = Language::query()->create([
+            'code' => 'ms-MY',
+            'laravel_locale' => 'ms_MY',
+            'name' => '马来语',
+            'native_name' => 'Bahasa Melayu',
+            'direction' => 'ltr',
+            'fallback_code' => 'en-US',
+            'is_default' => 0,
+            'is_required' => 0,
+            'sort' => 200,
+            'enabled' => 1,
+            'portal_enabled' => 0,
+            'lock_version' => 0,
+        ]);
+
+        $tl = Language::query()->create([
+            'code' => 'tl-PH',
+            'laravel_locale' => 'tl_PH',
+            'name' => '菲律宾语',
+            'native_name' => 'Filipino',
+            'direction' => 'ltr',
+            'fallback_code' => 'ms-MY',
+            'is_default' => 0,
+            'is_required' => 0,
+            'sort' => 210,
+            'enabled' => 0,
+            'portal_enabled' => 0,
+            'lock_version' => 0,
+        ]);
+
+        // 行内排序更新并递增 lock_version
+        $this->withHeaders($headers)
+            ->postJson("/admin-api/system/languages/{$ms->id}/sort", ['sort' => 55])
+            ->assertOk()
+            ->assertJsonPath('data.sort', 55)
+            ->assertJsonPath('data.lock_version', 1);
+
+        $this->withHeaders($headers)
+            ->postJson("/admin-api/system/languages/{$ms->id}/sort", ['sort' => -1])
+            ->assertStatus(422);
+
+        // 批量删除包含默认语言时整批拦截
+        $this->withHeaders($headers)
+            ->postJson('/admin-api/system/languages/batch-delete', [
+                'ids' => [$zhCn->id, $ms->id],
+            ])
+            ->assertStatus(422);
+        $this->assertNotNull(Language::query()->find($ms->id));
+
+        // 单个删除非默认语言时，清理指向该语言码的 fallback_code
+        $this->withHeaders($headers)
+            ->postJson("/admin-api/system/languages/{$ms->id}/delete")
+            ->assertOk();
+        $this->assertNull(Language::query()->find($ms->id));
+        $this->assertNull($tl->fresh()->fallback_code);
+
+        // 批量删除非默认语言并清理 fallback_code
+        $lo = Language::query()->create([
+            'code' => 'lo-LA',
+            'laravel_locale' => 'lo_LA',
+            'name' => '老挝语',
+            'native_name' => 'ລາວ',
+            'direction' => 'ltr',
+            'fallback_code' => 'en-US',
+            'is_default' => 0,
+            'is_required' => 0,
+            'sort' => 220,
+            'enabled' => 0,
+            'portal_enabled' => 0,
+            'lock_version' => 0,
+        ]);
+        $tl->update(['fallback_code' => 'lo-LA']);
+        $my = Language::query()->create([
+            'code' => 'my-MM',
+            'laravel_locale' => 'my_MM',
+            'name' => '缅甸语',
+            'native_name' => 'မြန်မာ',
+            'direction' => 'ltr',
+            'fallback_code' => 'en-US',
+            'is_default' => 0,
+            'is_required' => 0,
+            'sort' => 230,
+            'enabled' => 0,
+            'portal_enabled' => 0,
+            'lock_version' => 0,
+        ]);
+
+        $this->withHeaders($headers)
+            ->postJson('/admin-api/system/languages/batch-delete', [
+                'ids' => [$lo->id, $my->id],
+            ])
+            ->assertOk();
+
+        $this->assertNull(Language::query()->find($lo->id));
+        $this->assertNull(Language::query()->find($my->id));
+        $this->assertNull($tl->fresh()->fallback_code);
+    }
 }

@@ -115,6 +115,7 @@ return [
     'language_version_conflict' => '语言配置已被他人修改，请刷新后重试',
     'language_default_cannot_unset' => '请先将其他语言设为默认语言',
     'language_default_cannot_disable' => '默认语言不允许停用',
+    'language_default_cannot_delete' => '默认语言不允许删除',
     'language_default_cannot_hide_portal' => '默认语言必须保持前台可见',
     'language_portal_requires_enabled' => '请先启用该语言，再开放前台可见',
     'theme_types' => [

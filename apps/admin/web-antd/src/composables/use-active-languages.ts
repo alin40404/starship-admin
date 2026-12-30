@@ -33,33 +33,40 @@ const activeLanguages = ref<ActiveLanguageItem[]>([]);
 const loaded = ref(false);
 let inflight: null | Promise<ActiveLanguageItem[]> = null;
 
-function applyAdminLanguageIntersection(list: ActiveLanguageItem[]) {
+function applyAdminLanguages(list: ActiveLanguageItem[]) {
   const builtin = new Set(getBuiltinUiLocales());
-  const intersection: AdminLanguageOption[] = list
-    .filter((item) => item.enabled === 1 && builtin.has(item.code))
+  const options: AdminLanguageOption[] = list
+    .filter((item) => item.enabled === 1)
     .map((item) => ({
       direction: item.direction,
+      fallbackCode: item.fallback_code ?? null,
       label: item.native_name || item.name || item.code,
       value: item.code,
     }));
 
-  if (intersection.length === 0) {
+  if (options.length === 0) {
     return;
   }
 
-  setAvailableAdminLanguages(intersection);
+  setAvailableAdminLanguages(options);
 
-  // 若当前偏好语言已不在启用交集内，平滑切回默认语言（或交集第一项）
+  // 若当前偏好语言已不在启用列表内，平滑切回默认启用语言（或第一项）
   const current = preferences.app.locale;
-  if (!intersection.some((item) => item.value === current)) {
+  if (!options.some((item) => item.value === current)) {
     const defaultItem = list.find(
-      (item) => item.is_default === 1 && builtin.has(item.code),
+      (item) => item.enabled === 1 && item.is_default === 1,
     );
     const nextLocale = (defaultItem?.code ||
-      intersection[0]?.value ||
+      options[0]?.value ||
       'zh-CN') as SupportedLanguagesType;
     updatePreferences({ app: { locale: nextLocale } });
-    void loadLocaleMessages(nextLocale);
+    void loadLocaleMessages(nextLocale, true);
+    return;
+  }
+
+  // 若当前语言无完整内置 UI 包，拉回最新 fallbackCode / direction 后重载一次 UI 回退文案
+  if (!builtin.has(current)) {
+    void loadLocaleMessages(current, true);
   }
 }
 
@@ -101,7 +108,7 @@ export async function ensureActiveLanguages(
       activeLanguages.value = list;
       loaded.value = list.length > 0;
       if (list.length > 0) {
-        applyAdminLanguageIntersection(list);
+        applyAdminLanguages(list);
       }
       return list;
     })

@@ -115,6 +115,7 @@ return [
     'language_version_conflict' => 'This language configuration has been modified. Please refresh and try again.',
     'language_default_cannot_unset' => 'Please set another language as default first.',
     'language_default_cannot_disable' => 'The default language cannot be disabled.',
+    'language_default_cannot_delete' => 'The default language cannot be deleted.',
     'language_default_cannot_hide_portal' => 'The default language must remain visible on the portal.',
     'language_portal_requires_enabled' => 'Please enable this language before exposing it to the portal.',
     'theme_types' => [

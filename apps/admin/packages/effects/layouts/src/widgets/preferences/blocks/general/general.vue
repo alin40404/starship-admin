@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { computed } from 'vue';
+
 import { SUPPORT_LANGUAGES } from '@vben/constants';
-import { $t } from '@vben/locales';
+import { $t, availableAdminLanguages } from '@vben/locales';
 
 import InputItem from '../input-item.vue';
 import SelectItem from '../select-item.vue';
@@ -18,10 +20,16 @@ const appEnableCheckUpdates = defineModel<boolean>('appEnableCheckUpdates');
 const appEnableCopyPreferences = defineModel<boolean>(
   'appEnableCopyPreferences',
 );
+
+const languageItems = computed(() =>
+  availableAdminLanguages.value.length > 0
+    ? availableAdminLanguages.value
+    : SUPPORT_LANGUAGES,
+);
 </script>
 
 <template>
-  <SelectItem v-model="appLocale" :items="SUPPORT_LANGUAGES">
+  <SelectItem v-model="appLocale" :items="languageItems">
     {{ $t('preferences.language') }}
   </SelectItem>
   <SwitchItem v-model="appDynamicTitle">

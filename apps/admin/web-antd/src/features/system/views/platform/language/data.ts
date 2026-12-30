@@ -220,6 +220,8 @@ export function useColumns(
   onPortalBeforeChange: (newVal: number, row: LanguageRow) => Promise<boolean>,
 ): CrudGridColumn<LanguageRow>[] {
   const canEdit = access.can(LANGUAGE_PERMISSIONS.UPDATE);
+  const canDelete = access.can(LANGUAGE_PERMISSIONS.DELETE);
+  const canSort = access.can(LANGUAGE_PERMISSIONS.SORT);
   const canStatus = access.can(LANGUAGE_PERMISSIONS.STATUS);
 
   return [
@@ -290,8 +292,31 @@ export function useColumns(
     },
     {
       align: 'center',
+      className: canSort ? 'language-sort-editable-col' : undefined,
+      editRender: canSort
+        ? {
+            events: {
+              keydown(
+                params: { $table: { clearEdit: () => Promise<unknown> } },
+                event: KeyboardEvent,
+              ) {
+                if (event.key !== 'Enter') {
+                  return;
+                }
+                event.preventDefault();
+                (event.target as HTMLElement | null)?.blur?.();
+                void params.$table.clearEdit();
+              },
+            },
+            name: 'VxeNumberInput',
+            props: {
+              min: 0,
+              type: 'integer',
+            },
+          }
+        : undefined,
       field: 'sort',
-      minWidth: 80,
+      minWidth: 100,
       sortable: true,
       title: $t('system.language.sort'),
     },
@@ -353,8 +378,8 @@ export function useColumns(
       align: 'center',
       cellRender: {
         attrs: {
-          nameField: 'code',
-          nameTitle: $t('system.language.code'),
+          nameField: 'name',
+          nameTitle: $t('system.language.entity'),
           onClick: onActionClick,
         },
         name: 'CellOperation',
@@ -365,11 +390,18 @@ export function useColumns(
             text: $t('common.edit'),
             type: 'link',
           },
+          {
+            code: 'delete',
+            danger: true,
+            show: (row: LanguageRow) => canDelete && row.is_default !== 1,
+            text: $t('common.delete'),
+            type: 'link',
+          },
         ],
       },
       field: 'operation',
       fixed: 'right',
-      minWidth: 90,
+      minWidth: 130,
       title: $t('system.language.operation'),
     },
   ];

@@ -23,4 +23,5 @@ export const messages: Record<Locale, Record<string, string>> = {
   },
 };
 
-export const getMessages = (locale: Locale) => messages[locale];
+export const getMessages = (locale: Locale) =>
+  messages[locale] ?? messages['zh-CN'];

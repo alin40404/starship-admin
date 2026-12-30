@@ -371,4 +371,69 @@ class LanguageController extends Controller
 
         return ApiResponse::success(null, __('system::messages.batch_status_updated'));
     }
+
+    public function updateSort(Request $request, int $id): JsonResponse
+    {
+        $row = Language::query()->findOrFail($id);
+        $data = $request->validate([
+            'sort' => ['required', 'integer', 'min:0'],
+        ]);
+
+        $row->update([
+            'sort' => (int) $data['sort'],
+            'lock_version' => (int) $row->lock_version + 1,
+        ]);
+        SystemI18n::clearCache();
+
+        return ApiResponse::success($row->fresh(), __('system::messages.sort_updated'));
+    }
+
+    public function destroy(int $id): JsonResponse
+    {
+        $row = Language::query()->findOrFail($id);
+        if ((int) $row->is_default === 1) {
+            return ApiResponse::error(__('system::messages.language_default_cannot_delete'), 422);
+        }
+
+        DB::transaction(static function () use ($row): void {
+            Language::query()
+                ->where('fallback_code', $row->code)
+                ->update(['fallback_code' => null]);
+            $row->delete();
+        });
+
+        SystemI18n::clearCache();
+
+        return ApiResponse::success(null, __('system::messages.deleted'));
+    }
+
+    public function batchDestroy(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $data['ids'])));
+        $rows = Language::query()->whereIn('id', $ids)->get();
+
+        if ($rows->contains(static fn (Language $row): bool => (int) $row->is_default === 1)) {
+            return ApiResponse::error(__('system::messages.language_default_cannot_delete'), 422);
+        }
+
+        $codes = $rows->pluck('code')->filter()->values()->all();
+
+        DB::transaction(static function () use ($ids, $codes): void {
+            if ($codes !== []) {
+                Language::query()
+                    ->whereIn('fallback_code', $codes)
+                    ->update(['fallback_code' => null]);
+            }
+            Language::query()->whereIn('id', $ids)->delete();
+        });
+
+        SystemI18n::clearCache();
+
+        return ApiResponse::success(null, __('system::messages.batch_deleted'));
+    }
 }
