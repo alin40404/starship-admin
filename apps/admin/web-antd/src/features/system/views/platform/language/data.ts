@@ -162,6 +162,7 @@ export function buildLanguageFormSchema(): VbenFormSchema[] {
       componentProps: {
         checkedChildren: $t('system.language.yes'),
         checkedValue: 1,
+        class: 'w-auto',
         unCheckedChildren: $t('system.language.no'),
         unCheckedValue: 0,
       },
@@ -174,6 +175,7 @@ export function buildLanguageFormSchema(): VbenFormSchema[] {
       componentProps: {
         checkedChildren: $t('system.language.required'),
         checkedValue: 1,
+        class: 'w-auto',
         unCheckedChildren: $t('system.language.optional'),
         unCheckedValue: 0,
       },
@@ -186,6 +188,7 @@ export function buildLanguageFormSchema(): VbenFormSchema[] {
       componentProps: {
         checkedChildren: $t('system.shared.status.enable'),
         checkedValue: 1,
+        class: 'w-auto',
         unCheckedChildren: $t('system.shared.status.disable'),
         unCheckedValue: 0,
       },
@@ -198,6 +201,7 @@ export function buildLanguageFormSchema(): VbenFormSchema[] {
       componentProps: {
         checkedChildren: $t('system.language.portalVisible'),
         checkedValue: 1,
+        class: 'w-auto',
         unCheckedChildren: $t('system.language.portalHidden'),
         unCheckedValue: 0,
       },
@@ -297,7 +301,9 @@ export function useColumns(
         attrs: {
           beforeChange: (newVal: number, row: LanguageRow) =>
             onStatusBeforeChange(newVal, row),
-          disabled: (row: LanguageRow) => !canStatus || row.is_default === 1,
+          getSwitchProps: (row: LanguageRow) => ({
+            disabled: !canStatus || row.is_default === 1,
+          }),
         },
         name: 'CellSwitch',
         props: {
@@ -318,8 +324,9 @@ export function useColumns(
         attrs: {
           beforeChange: (newVal: number, row: LanguageRow) =>
             onPortalBeforeChange(newVal, row),
-          disabled: (row: LanguageRow) =>
-            !canStatus || row.is_default === 1 || row.enabled === 0,
+          getSwitchProps: (row: LanguageRow) => ({
+            disabled: !canStatus || row.is_default === 1 || row.enabled === 0,
+          }),
         },
         name: 'CellSwitch',
         props: {
@@ -345,10 +352,19 @@ export function useColumns(
     {
       align: 'center',
       cellRender: {
-        attrs: { onClick: onActionClick },
+        attrs: {
+          nameField: 'code',
+          nameTitle: $t('system.language.code'),
+          onClick: onActionClick,
+        },
         name: 'CellOperation',
         options: [
-          { code: 'edit', show: () => canEdit, text: $t('crud.edit') },
+          {
+            code: 'edit',
+            show: () => canEdit,
+            text: $t('common.edit'),
+            type: 'link',
+          },
         ],
       },
       field: 'operation',
@@ -365,7 +381,12 @@ export function buildLanguageMobileCrudConfig(options: {
 }): MobileCrudListConfig<LanguageRow> {
   return buildMobileCrudFromColumns<LanguageRow>({
     columns: options.columns,
+    defaultPageSize: 20,
     query: options.query,
-    searchPlaceholder: $t('system.language.searchKeyword'),
+    rowKey: 'id',
+    search: {
+      keywordFields: ['code', 'laravel_locale', 'name', 'native_name'],
+      placeholder: $t('system.language.searchKeyword'),
+    },
   });
 }

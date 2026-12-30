@@ -98,7 +98,7 @@
         "codePlaceholder": "如 zh-CN / en-US / ar-AE",
         "laravelLocale": "语言包目录",
         "laravelLocalePlaceholder": "留空自动派生，如 zh_CN / en / ar",
-        "laravelLocaleHelp": "兼容后端与主题 resources/lang/{目录} 命名",
+        "laravelLocaleHelp": "兼容后端与主题 resources/lang/<目录> 命名",
         "name": "管理名称",
         "namePlaceholder": "如 简体中文 / 英文",
         "nativeName": "本地名称",

@@ -57,7 +57,7 @@ async function onStatusBeforeChange(newVal: number, row: LanguageRow) {
     void ensureActiveLanguages(true);
     message.success($t('crud.saved'));
     if (newVal === 0 && row.portal_enabled === 1) {
-      crudApi.refresh();
+      reload();
     }
     return true;
   } catch {
@@ -156,79 +156,89 @@ const [CrudView, crudApi] = useResponsiveCrud<LanguageRow>({
   }),
 });
 
-const selectedRows = computed(() => crudApi.getSelectedRows());
-const selectedIds = computed(() => selectedRows.value.map((r) => r.id));
-const hasSelection = computed(() => selectedIds.value.length > 0);
-const enableBatchLabel = computed(() =>
-  formatBatchActionLabel($t('system.shared.batchEnable'), selectedIds.value.length),
+const { clearSelection, reload, selectedRows } = crudApi;
+
+const enableTargetRows = computed(() =>
+  selectedRows.value.filter((row) => Number(row.enabled) !== 1),
 );
-const disableBatchLabel = computed(() =>
-  formatBatchActionLabel(
-    $t('system.shared.batchDisable'),
-    selectedIds.value.length,
+const disableTargetRows = computed(() =>
+  selectedRows.value.filter(
+    (row) => Number(row.enabled) !== 0 && row.is_default !== 1,
   ),
 );
 
 function onBatchStatus(enabled: 0 | 1) {
-  const ids = [...selectedIds.value];
+  const targets =
+    enabled === 1 ? enableTargetRows.value : disableTargetRows.value;
+  const ids = targets.map((row) => row.id);
   if (ids.length === 0) return;
   const label =
     enabled === 1
-      ? $t('system.shared.batchEnable')
-      : $t('system.shared.batchDisable');
+      ? $t('system.shared.status.enable')
+      : $t('system.shared.status.disable');
   Modal.confirm({
+    cancelText: $t('common.cancel'),
     content: $t('system.language.batchStatusConfirm', [ids.length, label]),
-    title: label,
+    okText: $t('common.confirm'),
+    title: $t('system.shared.batchSet', [label]),
     async onOk() {
       await batchUpdateLanguageStatus(ids, enabled);
       void ensureActiveLanguages(true);
       message.success($t('system.shared.batchStatusDone', [label]));
-      crudApi.clearSelection();
-      crudApi.refresh();
+      clearSelection();
+      reload();
     },
   });
-}
-
-function onFormSuccess() {
-  crudApi.refresh();
 }
 </script>
 
 <template>
   <Page auto-content-height>
+    <LanguageForm ref="formRef" @success="reload" />
     <CrudView>
       <template #toolbar-actions>
-        <div class="flex flex-wrap items-center gap-2">
+        <div v-if="selectedRows.length > 0" class="vxe-grid-batch-toolbar">
           <Button
-            v-if="hasAccessByCodes([LANGUAGE_PERMISSIONS.CREATE])"
-            type="primary"
-            @click="onCreate"
-          >
-            <Plus class="size-4" />
-            {{ $t('system.language.createTitle') }}
-          </Button>
-          <Button
-            v-if="
-              hasSelection &&
-              hasAccessByCodes([LANGUAGE_PERMISSIONS.BATCH_STATUS])
-            "
+            v-if="hasAccessByCodes([LANGUAGE_PERMISSIONS.BATCH_STATUS])"
+            :disabled="enableTargetRows.length === 0"
+            class="batch-btn-enable"
             @click="onBatchStatus(1)"
           >
-            {{ enableBatchLabel }}
+            {{
+              formatBatchActionLabel(
+                'system.shared.batchEnable',
+                'system.shared.batchEnableWithCount',
+                enableTargetRows.length,
+              )
+            }}
           </Button>
           <Button
-            v-if="
-              hasSelection &&
-              hasAccessByCodes([LANGUAGE_PERMISSIONS.BATCH_STATUS])
-            "
-            danger
+            v-if="hasAccessByCodes([LANGUAGE_PERMISSIONS.BATCH_STATUS])"
+            :disabled="disableTargetRows.length === 0"
+            class="batch-btn-disable ml-2"
             @click="onBatchStatus(0)"
           >
-            {{ disableBatchLabel }}
+            {{
+              formatBatchActionLabel(
+                'system.shared.batchDisable',
+                'system.shared.batchDisableWithCount',
+                disableTargetRows.length,
+              )
+            }}
+          </Button>
+          <Button class="ml-2" type="link" @click="clearSelection">
+            {{ $t('system.shared.clearSelection') }}
           </Button>
         </div>
+        <Button
+          v-else-if="hasAccessByCodes([LANGUAGE_PERMISSIONS.CREATE])"
+          type="primary"
+          @click="onCreate"
+        >
+          <Plus class="size-4" />
+          {{ $t('system.language.createTitle') }}
+        </Button>
       </template>
     </CrudView>
-    <LanguageForm ref="formRef" @success="onFormSuccess" />
   </Page>
 </template>

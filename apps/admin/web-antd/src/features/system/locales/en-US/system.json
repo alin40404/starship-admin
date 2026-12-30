@@ -98,7 +98,7 @@
         "codePlaceholder": "e.g. zh-CN / en-US / ar-AE",
         "laravelLocale": "Locale Dir",
         "laravelLocalePlaceholder": "Auto-derived if blank, e.g. zh_CN / en / ar",
-        "laravelLocaleHelp": "Matches backend & theme resources/lang/{dir}",
+        "laravelLocaleHelp": "Matches backend & theme resources/lang/<dir>",
         "name": "Admin Name",
         "namePlaceholder": "e.g. Simplified Chinese / English",
         "nativeName": "Native Name",
